@@ -178,6 +178,10 @@ spec:
           concurrencyPolicy: Forbid
           backoffLimit: 0
           ttlSecondsAfterFinished: 86400
+          # A day of runs, `just kube sure-bank-sync` ones included (they count
+          # as the cronjob's), so their output stays readable.
+          successfulJobsHistory: 30
+          failedJobsHistory: 5
         containers:
           app:
             image: *image

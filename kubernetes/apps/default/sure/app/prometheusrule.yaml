@@ -1,0 +1,34 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sure-bank-sync-rules
+spec:
+  groups:
+    - name: sure-bank-sync.rules
+      rules:
+        # Monzo stops sharing data about 90 days after access was approved in
+        # its app, without warning. bank-sync.rb pushes the approval time each
+        # (hourly) run.
+        - alert: SureMonzoApprovalDue
+          expr: |-
+            time() - last_over_time(sure_bank_sync_monzo_approved_timestamp_seconds[3h]) > 80 * 86400
+          annotations:
+            summary: >-
+              Monzo access for Sure was approved {{ $value | humanizeDuration }}
+              ago and lapses at about 90 days. Run `just kube sure-bank-sync
+              monzo-login`.
+          labels:
+            severity: warning
+        - alert: SureBankSyncNotReporting
+          expr: |-
+            absent_over_time(sure_bank_sync_monzo_approved_timestamp_seconds[3h])
+          for: 1h
+          annotations:
+            summary: >-
+              Sure's bank sync hasn't reported Monzo's approval time for 4 hours:
+              the cronjob isn't running, can't reach vmagent, or Monzo isn't
+              authorised.
+          labels:
+            severity: warning

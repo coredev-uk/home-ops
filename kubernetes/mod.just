@@ -39,6 +39,22 @@ sync resource:
             "reconcile.fluxcd.io/forceAt=$(date +%s)"
     done
 
+[doc('Run Sure bank sync once, attached: --dry-run to only report, monzo-login to authorise Monzo')]
+sure-bank-sync *args:
+    # The job stays for its logs; the cronjob's ttlSecondsAfterFinished removes it after a day.
+    job="sure-bank-sync-$(date +%s)"
+    extra="$(printf '%s\n' {{ args }} | jq -Rsc 'split("\n") | map(select(length > 0))')"
+    kubectl -n default create job "${job}" --from=cronjob/sure-bank-sync --dry-run=client -o json \
+        | jq --argjson extra "${extra}" \
+            '.spec.template.spec.containers[0] |= (.args += $extra | .stdin = true | .stdinOnce = true | .tty = true)' \
+        | kubectl apply -f - >/dev/null
+    until pod="$(kubectl -n default get pod -l batch.kubernetes.io/job-name="${job}" -o name)" && [[ -n "${pod}" ]]; do
+        sleep 1
+    done
+    kubectl -n default wait "${pod}" --for=condition=Ready --timeout=5m >/dev/null
+    kubectl -n default attach -it -c app "${pod}" || kubectl -n default logs "${pod}"
+    echo "Logs: kubectl -n default logs job/${job}"
+
 [arg('env', pattern='t3-hyperion-[0-9]+')]
 [doc('Mint a one-time T3 Code pairing code and link')]
 t3-pair env='t3-hyperion-0' ttl='1h':

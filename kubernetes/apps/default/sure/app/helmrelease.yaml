@@ -169,6 +169,23 @@ spec:
             envFrom: *envFrom
             resources: *jobResources
             securityContext: *securityContext
+      # Monzo and Starling straight from the banks' own APIs; see the header
+      # of bank-sync.rb. Forbid: a run refreshes Monzo's single token.
+      bank-sync:
+        type: cronjob
+        cronjob:
+          schedule: 15 * * * *
+          concurrencyPolicy: Forbid
+          backoffLimit: 0
+          ttlSecondsAfterFinished: 86400
+        containers:
+          app:
+            image: *image
+            args: ["./bin/rails", "runner", "/app/bank-sync/bank-sync.rb"]
+            env: *env
+            envFrom: *envFrom
+            resources: *jobResources
+            securityContext: *securityContext
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -230,3 +247,18 @@ spec:
             app:
               - path: /app/pcp-schedule.rb
                 subPath: pcp-schedule.rb
+      bank-sync:
+        type: configMap
+        name: sure-bank-sync
+        advancedMounts:
+          bank-sync:
+            app:
+              - path: /app/bank-sync
+      # Which accounts bank-sync keeps: personal, so from 1Password.
+      bank-sync-private:
+        type: secret
+        name: sure-bank-sync-secret
+        advancedMounts:
+          bank-sync:
+            app:
+              - path: /app/bank-sync-private

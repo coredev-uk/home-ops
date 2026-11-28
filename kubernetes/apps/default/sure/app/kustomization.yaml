@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
+  - ./prometheusrule.yaml
 configMapGenerator:
   - name: sure-logo-fallback
     files:
@@ -15,5 +16,9 @@ configMapGenerator:
   - name: sure-pcp-schedule
     files:
       - ./resources/pcp-schedule.rb
+  - name: sure-bank-sync
+    files:
+      - ./resources/bank-sync.rb
+      - ./resources/bank-sync.yaml
 generatorOptions:
   disableNameSuffixHash: true

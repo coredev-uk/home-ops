@@ -1,0 +1,54 @@
+---
+# bank-sync.rb's settings that aren't personal. Which accounts it syncs, onto
+# which Sure accounts, and the names of your accounts outside Sure come from
+# the `sure` 1Password item (BANK_SYNC_ACCOUNTS, JSON), mounted beside this
+# file as accounts.json and merged over it:
+#
+#   {"monzo": {"accounts": [{"type": "uk_retail", "sure": "<Sure account>"},
+#                           {"pot": "<pot name>", "sure": "<Sure account>"}]},
+#    "starling": {"accounts": [{"account": "<account name>", "sure": "<Sure account>"},
+#                              {"space": "<space name>", "sure": "<Sure account>"}]},
+#    "own_accounts": ["<name a transfer to an account outside Sure has>"]}
+#
+# A Monzo account is picked by type (uk_retail, uk_retail_joint or
+# uk_monzo_flex), a pot or Starling account or space by its name in the app.
+# A Sure account must be manual: unlink it from any other provider first.
+# Transactions named after an own_accounts entry (case aside) are transfers,
+# not spending or income.
+monzo:
+  # Must match the redirect URL of the Monzo client exactly. Nothing needs to
+  # answer there: the login copies the code from the address bar.
+  redirect_uri: http://localhost/monzo
+  # Monzo's category for a transaction (as set in its app) to the Sure
+  # category it gets when Sure has none. Transfers, pots and the rest are left
+  # to Sure's rules and AI.
+  categories:
+    eating_out: Food & Drink
+    groceries: Groceries
+    bills: Bills
+    entertainment: Entertainment
+    shopping: Shopping
+    transport: Transportation
+    holidays: Travel
+    personal_care: Personal Care
+    income: Income
+    gifts: Gifts & Donations
+    charity: Gifts & Donations
+starling:
+  # Starling's spending category, likewise.
+  categories:
+    EATING_OUT: Food & Drink
+    GROCERIES: Groceries
+    BILLS_AND_SERVICES: Bills
+    ENTERTAINMENT: Entertainment
+    GAMBLING: Entertainment
+    SHOPPING: Shopping
+    TRANSPORT: Transportation
+    HOLIDAYS: Travel
+    PERSONAL_CARE: Personal Care
+    INCOME: Income
+    GIFTS: Gifts & Donations
+    CHARITY: Gifts & Donations
+    SUBSCRIPTIONS: Subscriptions
+# Where each run pushes its metrics (Prometheus text format), for alerting.
+metrics_url: http://vmagent-victoria-metrics.o11y.svc.cluster.local:8429/api/v1/import/prometheus

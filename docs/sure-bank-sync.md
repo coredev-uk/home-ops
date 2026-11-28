@@ -32,3 +32,7 @@ A backfill reconciles each account's history with the bank's, from the day the b
 - **Monzo tokens** are stored encrypted, with Sure's Active Record encryption keys, as `bank_sync_monzo_tokens` in Sure's settings table. Each refresh replaces them. The cronjob and a login never run at once, because each takes a Postgres advisory lock first.
 - **Sync timing.** Rules and AI categorisation run in the nightly Sure sync (06:30). Transfers between Sure accounts are matched after each run.
 - **Your other accounts.** Transactions to or from an account of yours that isn't in Sure are named in `own_accounts` (in `BANK_SYNC_ACCOUNTS`). Each run marks them as transfers on the synced accounts, since Sure's rules can only make a transfer to an account Sure has.
+
+## Savings interest
+
+Savings accounts without a feed get their interest from `resources/savings-interest.rb`, a daily cronjob (`sure-savings-interest`, 07:45). On the 1st of each month it pays the month before's interest the way Moneybox does: each day's balance at the AER then in force, summed. Against Moneybox's statements that comes out within about 10p a month. The accounts and their AERs are the `SAVINGS_INTEREST` field (JSON) of the 1Password item `sure`: `[{"account": "<Sure account>", "aer": {"<from date>": <AER %>}}]`. When the rate changes, add the new rate with the date it applies from.

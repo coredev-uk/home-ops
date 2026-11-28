@@ -169,6 +169,22 @@ spec:
             envFrom: *envFrom
             resources: *jobResources
             securityContext: *securityContext
+      # Monthly interest on savings accounts without a feed; see the header
+      # of savings-interest.rb.
+      savings-interest:
+        type: cronjob
+        cronjob:
+          schedule: 45 7 * * *
+          backoffLimit: 0
+          ttlSecondsAfterFinished: 86400
+        containers:
+          app:
+            image: *image
+            args: ["./bin/rails", "runner", "/app/savings-interest.rb"]
+            env: *env
+            envFrom: *envFrom
+            resources: *jobResources
+            securityContext: *securityContext
       # Monzo and Starling straight from the banks' own APIs; see the header
       # of bank-sync.rb. Forbid: a run refreshes Monzo's single token.
       bank-sync:
@@ -251,6 +267,14 @@ spec:
             app:
               - path: /app/pcp-schedule.rb
                 subPath: pcp-schedule.rb
+      savings-interest:
+        type: configMap
+        name: sure-savings-interest
+        advancedMounts:
+          savings-interest:
+            app:
+              - path: /app/savings-interest.rb
+                subPath: savings-interest.rb
       bank-sync:
         type: configMap
         name: sure-bank-sync

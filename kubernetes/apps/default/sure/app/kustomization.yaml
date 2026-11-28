@@ -16,6 +16,9 @@ configMapGenerator:
   - name: sure-pcp-schedule
     files:
       - ./resources/pcp-schedule.rb
+  - name: sure-savings-interest
+    files:
+      - ./resources/savings-interest.rb
   - name: sure-bank-sync
     files:
       - ./resources/bank-sync.rb

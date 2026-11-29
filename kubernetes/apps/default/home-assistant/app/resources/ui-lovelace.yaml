@@ -570,6 +570,9 @@ views:
               - type: entity
                 entity: sensor.hive_thermostat_battery
                 icon: mdi:battery
+              - type: entity
+                entity: binary_sensor.asleep
+                icon: mdi:sleep
           - type: tile
             entity: climate.hive_receiver_heat
             name: Heating

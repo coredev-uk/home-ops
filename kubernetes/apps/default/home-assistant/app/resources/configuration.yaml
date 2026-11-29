@@ -118,7 +118,9 @@ automation hera:
 
   # Heating: comfort in the schedule's hours, setback outside them, and away when nobody has been
   # home for 10 minutes (frost and damp protection, not off). Presence is zone.home, so office days
-  # and days at home need no schedule of their own. It acts only on changes: a target set by hand
+  # and days at home need no schedule of their own. Asleep (binary_sensor.asleep) is away too: from
+  # falling asleep, even inside comfort hours, until waking or the next comfort hours start, so the
+  # morning warm-up still runs before the alarm. It acts only on changes: a target set by hand
   # (thermostat, dashboard, Siri) or a boost holds until the next one.
   - id: hera_heating_schedule
     alias: Heat by schedule and presence
@@ -134,6 +136,11 @@ automation hera:
         entity_id: zone.home
         above: 0
       - trigger: state
+        entity_id: binary_sensor.asleep
+        from: ["on", "off"]
+        to: ["on", "off"]
+        id: asleep
+      - trigger: state
         entity_id:
           - input_number.heating_comfort
           - input_number.heating_setback
@@ -145,8 +152,12 @@ automation hera:
         data:
           topic: zigbee2mqtt/Hive Receiver/set
           payload: >-
+            {%- set comfort_hours = is_state('schedule.heating', 'on') -%}
+            {%- set asleep = is_state('binary_sensor.asleep', 'on') -%}
+            {%- set fell_asleep = asleep and trigger.id | default('') == 'asleep' -%}
             {%- set target = states('input_number.heating_away') if states('zone.home') | int(0) == 0
-                  else states('input_number.heating_comfort') if is_state('schedule.heating', 'on')
+                  else states('input_number.heating_away') if asleep and (fell_asleep or not comfort_hours)
+                  else states('input_number.heating_comfort') if comfort_hours
                   else states('input_number.heating_setback') -%}
             {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ target | float }}}
 
@@ -332,6 +343,14 @@ template:
           {{ has_value('sensor.sabnzbd_free_disk_space') and states('sensor.sabnzbd_total_disk_space') | float(0) > 0 }}
         state: >-
           {{ ((1 - states('sensor.sabnzbd_free_disk_space') | float / states('sensor.sabnzbd_total_disk_space') | float) * 100) | round(1) }}
+  # On while the phone's Sleep Focus is on. The Companion app reports a Focus's name through the
+  # Focus Filter added to it in iOS (Settings › Focus › Sleep › Focus Filters › Home Assistant),
+  # with the name picked there; the plain Focus sensor can't tell Sleep from any other Focus.
+  - binary_sensor:
+      - name: Asleep
+        unique_id: hera_asleep
+        icon: mdi:sleep
+        state: "{{ is_state('sensor.resident_iphone_focus_name', 'Sleep') }}"
   - switch:
       # Hot water as on/off for Siri: HomeKit would show the climate entity as a thermostat fixed at 22 °C.
       - name: Hot water

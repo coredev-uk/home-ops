@@ -274,6 +274,15 @@ views:
               - type: light-brightness
             grid_options:
               columns: 6
+          # The Wemo plug, over Bluetooth through hermes: a command can take several seconds.
+          - type: tile
+            entity: switch.display_light
+            name: Display light
+            icon: mdi:television-ambient-light
+            tap_action:
+              action: toggle
+            grid_options:
+              columns: 12
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#tv"

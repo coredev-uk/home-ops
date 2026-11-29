@@ -53,6 +53,78 @@ automation hera:
         data:
           name: Hera Glass
 
+  # The Hive receiver (Zigbee2MQTT on hermes) reports the room temperature but not changes to its
+  # mode or target, e.g. from the thermostat: ask for them every 2 minutes, and shortly after any
+  # command sent to it.
+  - id: hera_hive_receiver_poll
+    alias: Read the Hive receiver's state
+    mode: restart
+    triggers:
+      - trigger: time_pattern
+        minutes: /2
+      - trigger: mqtt
+        topic: zigbee2mqtt/Hive Receiver/set/#
+    actions:
+      - delay: 3
+      - action: mqtt.publish
+        data:
+          topic: zigbee2mqtt/Hive Receiver/get
+          payload: >-
+            {"system_mode_heat": "", "occupied_heating_setpoint_heat": "", "running_state_heat": "",
+            "temperature_setpoint_hold_heat": "", "temperature_setpoint_hold_duration_heat": "",
+            "system_mode_water": "", "running_state_water": "", "temperature_setpoint_hold_water": "",
+            "temperature_setpoint_hold_duration_water": ""}
+
+  # The receiver only takes a new target together with its hold flag, in one command (Zigbee2MQTT's
+  # SLR2 notes), which the climate card's own setpoint doesn't send. Moving the slider heats to it.
+  - id: hera_heating_target_apply
+    alias: Heat to the heating target
+    triggers:
+      - trigger: state
+        entity_id: input_number.heating_target
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ is_state('climate.hive_receiver_heat', 'off')
+             or trigger.to_state.state | float != state_attr('climate.hive_receiver_heat', 'temperature') | float(0) }}
+    actions:
+      - action: mqtt.publish
+        data:
+          topic: zigbee2mqtt/Hive Receiver/set
+          payload: >-
+            {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1,
+            "occupied_heating_setpoint_heat": {{ trigger.to_state.state | float }}}
+
+  # A target set on the thermostat moves the slider. Off reads as 1 °C, which isn't a target.
+  - id: hera_heating_target_sync
+    alias: Follow the thermostat's heating target
+    triggers:
+      - trigger: state
+        entity_id: climate.hive_receiver_heat
+        attribute: temperature
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state.attributes.temperature | float(0) >= 5
+             and trigger.to_state.attributes.temperature | float != states('input_number.heating_target') | float(0) }}
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.heating_target
+        data:
+          value: "{{ trigger.to_state.attributes.temperature }}"
+
+# The Hive's heating target (above): the receiver accepts it only through the automation.
+input_number:
+  heating_target:
+    name: Heating target
+    min: 5
+    max: 32
+    step: 0.5
+    unit_of_measurement: °C
+    icon: mdi:thermometer
+    mode: slider
+
 # Derived sensors the dashboard reads; each one replaces a template that
 # would otherwise be repeated across several cards.
 template:

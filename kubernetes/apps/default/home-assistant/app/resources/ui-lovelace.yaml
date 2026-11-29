@@ -592,23 +592,17 @@ views:
             grid_options:
               columns: 12
           - type: tile
-            entity: button.boost_heating
+            entity: switch.heating_boost
             name: Boost heating 1h
             tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.boost_heating
+              action: toggle
             grid_options:
               columns: 6
           - type: tile
-            entity: button.boost_hot_water
+            entity: switch.hot_water_boost
             name: Boost hot water 1h
             tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.boost_hot_water
+              action: toggle
             grid_options:
               columns: 6
           - type: tile

@@ -256,11 +256,18 @@ homekit:
       include_entities:
         - climate.hive_receiver_heat
         - switch.hot_water
-        - button.boost_heating
-        - button.boost_hot_water
+        - switch.heating_boost
+        - switch.hot_water_boost
+    # Apple Home names, in Title Case like the rest of the Home app.
     entity_config:
       climate.hive_receiver_heat:
         name: Heating
+      switch.hot_water:
+        name: Hot Water
+      switch.heating_boost:
+        name: Heating Boost
+      switch.hot_water_boost:
+        name: Hot Water Boost
 
 # Derived sensors the dashboard reads; each one replaces a template that
 # would otherwise be repeated across several cards.
@@ -325,31 +332,8 @@ template:
           {{ has_value('sensor.sabnzbd_free_disk_space') and states('sensor.sabnzbd_total_disk_space') | float(0) > 0 }}
         state: >-
           {{ ((1 - states('sensor.sabnzbd_free_disk_space') | float / states('sensor.sabnzbd_total_disk_space') | float) * 100) | round(1) }}
-  # Hive's native boosts (they count down on the thermostat), each one command as Zigbee2MQTT's
-  # SLR2 notes require; buttons so the dashboard and Siri (HomeKit Bridge) share them.
-  - button:
-      - name: Boost heating
-        unique_id: hera_boost_heating
-        icon: mdi:radiator
-        press:
-          - action: mqtt.publish
-            data:
-              topic: zigbee2mqtt/Hive Receiver/set
-              payload: >-
-                {"system_mode_heat": "emergency_heating", "temperature_setpoint_hold_duration_heat": 60,
-                "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ states('input_number.heating_comfort') | float }}}
-      - name: Boost hot water
-        unique_id: hera_boost_hot_water
-        icon: mdi:water-boiler
-        press:
-          - action: mqtt.publish
-            data:
-              topic: zigbee2mqtt/Hive Receiver/set
-              payload: >-
-                {"system_mode_water": "emergency_heating", "temperature_setpoint_hold_duration_water": 60,
-                "temperature_setpoint_hold_water": 1}
-  # Hot water as on/off for Siri: HomeKit would show the climate entity as a thermostat fixed at 22 °C.
   - switch:
+      # Hot water as on/off for Siri: HomeKit would show the climate entity as a thermostat fixed at 22 °C.
       - name: Hot water
         unique_id: hera_hot_water
         icon: mdi:water-boiler
@@ -367,3 +351,39 @@ template:
               entity_id: climate.hive_receiver_water
             data:
               hvac_mode: "off"
+      # Hive's native boosts (they count down on the thermostat) as switches, so the dashboard and
+      # Apple Home show one running: on while the receiver holds a boost (1 to 360 minutes left;
+      # plain heat reads 65535 and off 0). On starts an hour's boost, in one command as
+      # Zigbee2MQTT's SLR2 notes require; off hands back to the schedule, whose command ends it.
+      - name: Heating boost
+        unique_id: hera_heating_boost
+        icon: mdi:radiator
+        availability: "{{ has_value('climate.hive_receiver_heat') }}"
+        state: "{{ states('number.hive_receiver_temperature_setpoint_hold_duration_heat') | int(0) in range(1, 361) }}"
+        turn_on:
+          - action: mqtt.publish
+            data:
+              topic: zigbee2mqtt/Hive Receiver/set
+              payload: >-
+                {"system_mode_heat": "emergency_heating", "temperature_setpoint_hold_duration_heat": 60,
+                "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ states('input_number.heating_comfort') | float }}}
+        turn_off:
+          - action: automation.trigger
+            target:
+              entity_id: automation.heat_by_schedule_and_presence
+      - name: Hot water boost
+        unique_id: hera_hot_water_boost
+        icon: mdi:water-boiler
+        availability: "{{ has_value('climate.hive_receiver_water') }}"
+        state: "{{ states('number.hive_receiver_temperature_setpoint_hold_duration_water') | int(0) in range(1, 361) }}"
+        turn_on:
+          - action: mqtt.publish
+            data:
+              topic: zigbee2mqtt/Hive Receiver/set
+              payload: >-
+                {"system_mode_water": "emergency_heating", "temperature_setpoint_hold_duration_water": 60,
+                "temperature_setpoint_hold_water": 1}
+        turn_off:
+          - action: automation.trigger
+            target:
+              entity_id: automation.heat_hot_water_by_schedule_and_presence

@@ -8,6 +8,15 @@ You run in a T3 Code environment pod. A person may be watching the thread and ab
 - T3 opens the pull request from your thread's branch. Commit on that branch with the repository's commit style; never push to the default branch.
 - Read the repository's `AGENTS.md` or `CLAUDE.md` first and run the checks and tests it names before you finish. Report only checks you ran.
 
+## Personal data
+
+The operator's repositories are public. Never put personal data in a repository's files, commit messages, branch names, pull requests, issues or comments. That covers the operator's and anyone else's:
+
+- names, including usernames and entity, device or account IDs built from them (`person.<name>`, `<name>s_iphone`, `<initial><surname>`);
+- email addresses (the only one allowed is the project's public `core@coredev.uk`), phone numbers, home or postal addresses and home coordinates.
+
+When a config needs such a value, keep it in 1Password and reference it: an ExternalSecret for the cluster, an `op://` reference rendered by the repository's templating for anything else. Give things neutral IDs (`person.resident`, `person.family_1`) and leave display names to the app itself. Before you commit, check the diff for names and email addresses. If you come across personal data already in a repository, remove it the same way, or report it when you can't; never leave it because someone else added it.
+
 ## Toolchains
 
 - Tools come from the repository. With a `devenv.nix`, run commands as `devenv shell -- <cmd>`; with a `flake.nix` dev shell, `nix develop -c <cmd>`. The first entry fetches the toolchain (minutes); later ones reuse the pod's Nix store.

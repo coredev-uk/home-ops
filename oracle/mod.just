@@ -17,7 +17,7 @@ deploy:
         ssh {{ host }} "curl -fsSL -o /tmp/headscale.deb https://github.com/juanfont/headscale/releases/download/v{{ headscale_version }}/headscale_{{ headscale_version }}_linux_amd64.deb && sudo apt-get install -y -o Dpkg::Options::=--force-confold /tmp/headscale.deb && rm /tmp/headscale.deb"
     fi
     just template "{{ source_directory() }}/headscale/config.yaml.j2" | ssh {{ host }} "sudo install -o root -g headscale -m 0640 /dev/stdin /etc/headscale/config.yaml"
-    ssh {{ host }} "sudo install -o root -g headscale -m 0640 /dev/stdin /etc/headscale/policy.hujson" < "{{ source_directory() }}/headscale/policy.hujson"
+    just template "{{ source_directory() }}/headscale/policy.hujson.j2" | ssh {{ host }} "sudo install -o root -g headscale -m 0640 /dev/stdin /etc/headscale/policy.hujson"
     ssh {{ host }} "sudo install -o root -g root -m 0644 /dev/stdin /etc/caddy/Caddyfile" < "{{ source_directory() }}/Caddyfile"
     ssh {{ host }} "sudo headscale configtest && sudo systemctl enable headscale && sudo systemctl restart headscale && sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy"
     just log info "Deployed Headscale" version "{{ headscale_version }}"

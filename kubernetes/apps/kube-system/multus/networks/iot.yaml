@@ -2,9 +2,12 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/k8s.cni.cncf.io/networkattachmentdefinition_v1.json
 # The IoT VLAN (VLAN 4, 192.168.130.0/24), shared with the HomePod (Apple Home hub and Thread
 # border router) and the Wi-Fi IoT devices. Matter and HomeKit need mDNS and IPv6 link-local on
-# this L2. No routes and no sbr: only the connected 192.168.130.0/24 goes out this interface, and
-# sbr would move the IPv6 fe80::/64 route out of the main table. The tuning sysctl lets the pod
-# accept the Thread border routers' Route Information Options (the Thread prefix /64).
+# this L2. No sbr: it would move the IPv6 fe80::/64 route out of the main table. One route: the
+# main LAN (192.168.100.0/24) goes via the IoT gateway, because iPhones there connect to HA's
+# HomeKit Bridge on its IoT address and the replies must leave this interface (out the default
+# route they'd carry the pod's address and never arrive). HA reaches nothing else on the main LAN,
+# and its web traffic comes from the cluster's ingress. The tuning sysctl lets the pod accept the
+# Thread border routers' Route Information Options (the Thread prefix /64).
 apiVersion: k8s.cni.cncf.io/v1
 kind: NetworkAttachmentDefinition
 metadata:
@@ -20,7 +23,10 @@ spec:
           "master": "net0.4",
           "mode": "bridge",
           "ipam": {
-            "type": "static"
+            "type": "static",
+            "routes": [
+              { "dst": "192.168.100.0/24", "gw": "192.168.130.1" }
+            ]
           }
         },
         {

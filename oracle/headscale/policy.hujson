@@ -1,6 +1,6 @@
 {
   "groups": {
-    // Matches the Headscale user's email; its name is the Pocket ID username (pthompson)
+    // Matches the Headscale user's email; its name is the Pocket ID username
     "group:admins": ["paul@invictamail.com"],
   },
   "tagOwners": {

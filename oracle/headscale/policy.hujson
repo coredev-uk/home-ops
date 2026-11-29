@@ -1,7 +1,9 @@
 {
   "groups": {
-    // Matches the Headscale user's email, kept in 1Password; its name is the Pocket ID username
-    "group:admins": ["op://kubernetes/headscale/HEADSCALE_ADMIN_EMAIL"],
+    // Users by OIDC provider identifier (Pocket ID's issuer and the account's id, then @), not email
+    // or username: it's stable and identifies nobody. `headscale users list -o json` shows it.
+    // Headscale can't take Pocket ID's groups here (juanfont/headscale#2366), so members are listed.
+    "group:admins": ["https://id.hera.ac/92d6e3a7-5c49-4875-8c01-ce5716d56da7@"],
   },
   "tagOwners": {
     "tag:talos": ["group:admins"],

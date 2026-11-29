@@ -197,6 +197,74 @@ automation hera:
                 data:
                   hvac_mode: "off"
 
+  # Lights, moved here from Apple Home's automations; its scenes stay there for Siri. The display
+  # light is the Wemo plug, over Bluetooth through hermes on a weak link that drops some commands,
+  # so each automation sets display_light and retries it (up to 3 tries) until the plug reports it.
+  - id: hera_lights_arriving
+    alias: Living room lights on when arriving after sunset
+    triggers:
+      - trigger: numeric_state
+        entity_id: zone.home
+        above: 0
+    conditions:
+      - condition: state
+        entity_id: sun.sun
+        state: below_horizon
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: [light.door_lamp, light.window_lamp]
+      - variables:
+          display_light: "on"
+      - &display_light_retry
+        repeat:
+          sequence:
+            - action: switch.turn_{{ display_light }}
+              target:
+                entity_id: switch.display_light
+              continue_on_error: true
+          until: "{{ is_state('switch.display_light', display_light) or repeat.index >= 3 }}"
+
+  # Everything off once the last person has been gone 5 minutes. The lights are listed: HA's "all"
+  # would include browser_mod's screens.
+  - id: hera_lights_leaving
+    alias: Lights off when everyone has left
+    triggers:
+      - trigger: numeric_state
+        entity_id: zone.home
+        below: 1
+        for: "00:05:00"
+    actions:
+      - action: light.turn_off
+        target:
+          entity_id: [light.door_lamp, light.window_lamp, light.bedside_lamp, light.desk_strip]
+      - variables:
+          display_light: "off"
+      - *display_light_retry
+
+  # Sleep Focus ending before sunrise: the bedside lamp and the living room.
+  - id: hera_lights_good_morning
+    alias: Lights on when waking before sunrise
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.asleep
+        from: "on"
+        to: "off"
+    conditions:
+      - condition: state
+        entity_id: sun.sun
+        state: below_horizon
+      - condition: numeric_state
+        entity_id: zone.home
+        above: 0
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: [light.bedside_lamp, light.door_lamp, light.window_lamp]
+      - variables:
+          display_light: "on"
+      - *display_light_retry
+
 # Heating targets for hera_heating_schedule; set on the dashboard, kept across restarts.
 input_number:
   heating_comfort:
@@ -269,6 +337,7 @@ homekit:
         - switch.hot_water
         - switch.heating_boost
         - switch.hot_water_boost
+        - switch.display_light
     # Apple Home names, in Title Case like the rest of the Home app.
     entity_config:
       climate.hive_receiver_heat:
@@ -279,6 +348,8 @@ homekit:
         name: Heating Boost
       switch.hot_water_boost:
         name: Hot Water Boost
+      switch.display_light:
+        name: Display Light
 
 # Derived sensors the dashboard reads; each one replaces a template that
 # would otherwise be repeated across several cards.

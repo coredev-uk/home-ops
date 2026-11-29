@@ -195,26 +195,22 @@ views:
             heading_style: title
             icon: mdi:account-group-outline
           - type: tile
-            entity: person.paul_thompson_2
-            name: Paul
+            entity: person.resident
             color: green
             grid_options:
               columns: 6
           - type: tile
-            entity: person.kerry_thompson
-            name: Kerry
+            entity: person.family_1
             color: green
             grid_options:
               columns: 6
           - type: tile
-            entity: person.guy_thompson
-            name: Guy
+            entity: person.family_2
             color: green
             grid_options:
               columns: 6
           - type: tile
-            entity: person.ben_thompson
-            name: Ben
+            entity: person.family_3
             color: green
             grid_options:
               columns: 6
@@ -823,14 +819,12 @@ views:
             grid_options:
               columns: 6
           - type: tile
-            entity: sensor.paul_thompson_state
-            name: Paul
+            entity: sensor.tautulli_resident_state
             icon: mdi:account-outline
             grid_options:
               columns: 4
           - type: tile
-            entity: sensor.mum_state
-            name: Mum
+            entity: sensor.tautulli_family_1_state
             icon: mdi:account-outline
             grid_options:
               columns: 4
@@ -1749,72 +1743,65 @@ views:
             heading_style: title
             icon: mdi:battery-heart-variant
           - type: tile
-            entity: sensor.pauls_iphone_battery
-            name: Paul's iPhone
+            entity: sensor.resident_iphone_battery
             icon: mdi:cellphone
             grid_options:
               columns: 6
             visibility:
               - condition: state
-                entity: sensor.pauls_iphone_battery
+                entity: sensor.resident_iphone_battery
                 state_not: [unknown, unavailable]
           - type: tile
             grid_options:
               columns: 6
-            entity: sensor.pauls_apple_watch_battery
-            name: Paul's Watch
+            entity: sensor.resident_watch_battery
             icon: mdi:watch-variant
             visibility:
               - condition: state
-                entity: sensor.pauls_apple_watch_battery
+                entity: sensor.resident_watch_battery
                 state_not: [unknown, unavailable]
           - type: tile
             grid_options:
               columns: 6
-            entity: sensor.pauls_macbook_pro_battery
-            name: Paul's MacBook
+            entity: sensor.resident_macbook_battery
             icon: mdi:laptop
             visibility:
               - condition: state
-                entity: sensor.pauls_macbook_pro_battery
+                entity: sensor.resident_macbook_battery
                 state_not: [unknown, unavailable]
           - type: tile
             grid_options:
               columns: 6
-            entity: sensor.pauls_ipad_battery
-            name: Paul's iPad
+            entity: sensor.resident_ipad_battery
             icon: mdi:tablet
             visibility:
               - condition: state
-                entity: sensor.pauls_ipad_battery
+                entity: sensor.resident_ipad_battery
                 state_not: [unknown, unavailable]
           - type: tile
             grid_options:
               columns: 6
-            entity: sensor.mums_iphone_battery
-            name: Kerry's iPhone
+            entity: sensor.family_1_iphone_battery
             icon: mdi:cellphone
             visibility:
               - condition: state
-                entity: sensor.mums_iphone_battery
+                entity: sensor.family_1_iphone_battery
                 state_not: [unknown, unavailable]
           - type: tile
             grid_options:
               columns: 6
-            entity: sensor.dads_iphone_battery
-            name: Guy's iPhone
+            entity: sensor.family_2_iphone_battery
             icon: mdi:cellphone
             visibility:
               - condition: state
-                entity: sensor.dads_iphone_battery
+                entity: sensor.family_2_iphone_battery
                 state_not: [unknown, unavailable]
           - type: tile
             grid_options:
               columns: 6
-            entity: sensor.bens_iphone_duo_battery
-            name: Ben's iPhone
+            entity: sensor.family_3_iphone_battery
             icon: mdi:cellphone
             visibility:
               - condition: state
-                entity: sensor.bens_iphone_duo_battery
+                entity: sensor.family_3_iphone_battery
                 state_not: [unknown, unavailable]

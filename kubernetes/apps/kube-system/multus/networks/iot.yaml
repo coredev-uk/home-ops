@@ -5,11 +5,11 @@
 # this L2. No sbr: it would move the IPv6 fe80::/64 route out of the main table. One route: the
 # main LAN (192.168.100.0/24) goes via the IoT gateway, because iPhones there connect to HA's
 # HomeKit Bridge on its IoT address and the replies must leave this interface (out the default
-# route they'd carry the pod's address and never arrive). Connections HA starts to the main LAN
-# (a Matter lamp still on that Wi-Fi) take the route too: UniFi's "Home Assistant → Default" policy
-# lets HA's MAC through, like the HomePod's. HA's web traffic comes from the cluster's ingress, so
-# it's unaffected. The tuning sysctl lets the pod accept the Thread border routers' Route
-# Information Options (the Thread prefix /64).
+# route they'd carry the pod's address and never arrive). UniFi lets those replies back, but it
+# blocks connections HA starts to the main LAN by this route, so Matter and other devices HA
+# reaches belong on the IoT VLAN. HA's web traffic comes from the cluster's ingress, so it's
+# unaffected. The tuning sysctl lets the pod accept the Thread border routers' Route Information
+# Options (the Thread prefix /64).
 apiVersion: k8s.cni.cncf.io/v1
 kind: NetworkAttachmentDefinition
 metadata:

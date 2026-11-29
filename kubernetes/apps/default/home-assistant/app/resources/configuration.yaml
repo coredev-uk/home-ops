@@ -64,6 +64,8 @@ automation hera:
         minutes: /2
       - trigger: mqtt
         topic: zigbee2mqtt/Hive Receiver/set/#
+      - trigger: mqtt
+        topic: zigbee2mqtt/Hive Receiver/+/set/#
     actions:
       - delay: 3
       - action: mqtt.publish
@@ -75,55 +77,190 @@ automation hera:
             "system_mode_water": "", "running_state_water": "", "temperature_setpoint_hold_water": "",
             "temperature_setpoint_hold_duration_water": ""}
 
-  # The receiver only takes a new target together with its hold flag, in one command (Zigbee2MQTT's
-  # SLR2 notes), which the climate card's own setpoint doesn't send. Moving the slider heats to it.
-  - id: hera_heating_target_apply
-    alias: Heat to the heating target
+  # HA's climate controls (dashboard, Siri) send the receiver one value at a time, which it ignores
+  # or misreads: a target takes only with the hold flag in the same command, and heat mode on its
+  # own heats to 1 °C. Re-send each as the single command from Zigbee2MQTT's SLR2 notes.
+  - id: hera_hive_heating_command
+    alias: Send heating commands to the Hive receiver whole
+    mode: queued
     triggers:
-      - trigger: state
-        entity_id: input_number.heating_target
-    conditions:
-      - condition: template
-        value_template: >-
-          {{ is_state('climate.hive_receiver_heat', 'off')
-             or trigger.to_state.state | float != state_attr('climate.hive_receiver_heat', 'temperature') | float(0) }}
+      - trigger: mqtt
+        topic: zigbee2mqtt/Hive Receiver/heat/set/occupied_heating_setpoint
+        id: target
+      - trigger: mqtt
+        topic: zigbee2mqtt/Hive Receiver/heat/set/system_mode
+        id: mode
     actions:
       - action: mqtt.publish
         data:
           topic: zigbee2mqtt/Hive Receiver/set
           payload: >-
-            {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1,
-            "occupied_heating_setpoint_heat": {{ trigger.to_state.state | float }}}
+            {%- if trigger.id == 'target' -%}
+              {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ trigger.payload | float }}}
+            {%- elif trigger.payload == 'heat' -%}
+              {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ states('input_number.heating_comfort') | float }}}
+            {%- else -%}
+              {"system_mode_heat": "{{ trigger.payload }}", "temperature_setpoint_hold_heat": 0}
+            {%- endif -%}
 
-  # A target set on the thermostat moves the slider. Off reads as 1 °C, which isn't a target.
-  - id: hera_heating_target_sync
-    alias: Follow the thermostat's heating target
+  - id: hera_hive_hot_water_command
+    alias: Send hot water commands to the Hive receiver whole
+    mode: queued
+    triggers:
+      - trigger: mqtt
+        topic: zigbee2mqtt/Hive Receiver/water/set/system_mode
+    actions:
+      - action: mqtt.publish
+        data:
+          topic: zigbee2mqtt/Hive Receiver/set
+          payload: >-
+            {"system_mode_water": "{{ trigger.payload }}", "temperature_setpoint_hold_water": {{ 1 if trigger.payload == 'heat' else 0 }}}
+
+  # Heating: comfort in the schedule's hours, setback outside them, and away when nobody has been
+  # home for 10 minutes (frost and damp protection, not off). Presence is zone.home, so office days
+  # and days at home need no schedule of their own. It acts only on changes: a target set by hand
+  # (thermostat, dashboard, Siri) or a boost holds until the next one.
+  - id: hera_heating_schedule
+    alias: Heat by schedule and presence
+    mode: restart
     triggers:
       - trigger: state
-        entity_id: climate.hive_receiver_heat
-        attribute: temperature
-    conditions:
-      - condition: template
-        value_template: >-
-          {{ trigger.to_state.attributes.temperature | float(0) >= 5
-             and trigger.to_state.attributes.temperature | float != states('input_number.heating_target') | float(0) }}
+        entity_id: schedule.heating
+      - trigger: numeric_state
+        entity_id: zone.home
+        below: 1
+        for: "00:10:00"
+      - trigger: numeric_state
+        entity_id: zone.home
+        above: 0
+      - trigger: state
+        entity_id:
+          - input_number.heating_comfort
+          - input_number.heating_setback
+          - input_number.heating_away
+      - trigger: homeassistant
+        event: start
     actions:
-      - action: input_number.set_value
-        target:
-          entity_id: input_number.heating_target
+      - action: mqtt.publish
         data:
-          value: "{{ trigger.to_state.attributes.temperature }}"
+          topic: zigbee2mqtt/Hive Receiver/set
+          payload: >-
+            {%- set target = states('input_number.heating_away') if states('zone.home') | int(0) == 0
+                  else states('input_number.heating_comfort') if is_state('schedule.heating', 'on')
+                  else states('input_number.heating_setback') -%}
+            {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ target | float }}}
 
-# The Hive's heating target (above): the receiver accepts it only through the automation.
+  # Hot water: heat the cylinder in the schedule's hours while someone's home. Coming home outside
+  # them changes nothing, so a boost started on the way home runs.
+  - id: hera_hot_water_schedule
+    alias: Heat hot water by schedule and presence
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: schedule.hot_water
+      - trigger: numeric_state
+        entity_id: zone.home
+        below: 1
+        for: "00:10:00"
+        id: left
+      - trigger: numeric_state
+        entity_id: zone.home
+        above: 0
+        id: arrived
+      - trigger: homeassistant
+        event: start
+    actions:
+      - choose:
+          - conditions: "{{ is_state('schedule.hot_water', 'on') and states('zone.home') | int(0) > 0 }}"
+            sequence:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id: climate.hive_receiver_water
+                data:
+                  hvac_mode: heat
+          - conditions: "{{ trigger.id != 'arrived' }}"
+            sequence:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id: climate.hive_receiver_water
+                data:
+                  hvac_mode: "off"
+
+# Heating targets for hera_heating_schedule; set on the dashboard, kept across restarts.
 input_number:
-  heating_target:
-    name: Heating target
-    min: 5
-    max: 32
+  heating_comfort:
+    name: Heating comfort
+    min: 16
+    max: 25
     step: 0.5
     unit_of_measurement: °C
-    icon: mdi:thermometer
-    mode: slider
+    icon: mdi:sofa-outline
+  heating_setback:
+    name: Heating setback
+    min: 12
+    max: 20
+    step: 0.5
+    unit_of_measurement: °C
+    icon: mdi:weather-night
+  heating_away:
+    name: Heating away
+    min: 7
+    max: 16
+    step: 0.5
+    unit_of_measurement: °C
+    icon: mdi:home-export-outline
+
+# Comfort hours run all day on working days: presence turns the heating down for office days, so a
+# day at home (usually Wednesday) needs nothing. Friday to Sunday, evenings only.
+schedule:
+  heating:
+    name: Heating hours
+    icon: mdi:radiator
+    monday: &heating_workday
+      - from: "06:30:00"
+        to: "22:30:00"
+    tuesday: *heating_workday
+    wednesday: *heating_workday
+    thursday: *heating_workday
+    friday: &heating_day_off
+      - from: "16:00:00"
+        to: "22:30:00"
+    saturday: *heating_day_off
+    sunday: *heating_day_off
+  # The cylinder: an hour before the morning shower, and a top-up in the evening.
+  hot_water:
+    name: Hot water hours
+    icon: mdi:water-boiler
+    monday: &hot_water_workday
+      - from: "06:00:00"
+        to: "07:00:00"
+      - from: "18:00:00"
+        to: "18:45:00"
+    tuesday: *hot_water_workday
+    wednesday: *hot_water_workday
+    thursday: *hot_water_workday
+    friday: &hot_water_day_off
+      - from: "09:00:00"
+        to: "10:00:00"
+      - from: "18:00:00"
+        to: "18:45:00"
+    saturday: *hot_water_day_off
+    sunday: *hot_water_day_off
+
+# Siri reaches HA-only devices through Apple Home: this bridge pairs into Apple Home and
+# advertises HA's IoT VLAN address, where the HomePod (the home hub) is.
+homekit:
+  - name: Hera Bridge
+    advertise_ip: 192.168.130.20
+    filter:
+      include_entities:
+        - climate.hive_receiver_heat
+        - switch.hot_water
+        - button.boost_heating
+        - button.boost_hot_water
+    entity_config:
+      climate.hive_receiver_heat:
+        name: Heating
 
 # Derived sensors the dashboard reads; each one replaces a template that
 # would otherwise be repeated across several cards.
@@ -188,3 +325,45 @@ template:
           {{ has_value('sensor.sabnzbd_free_disk_space') and states('sensor.sabnzbd_total_disk_space') | float(0) > 0 }}
         state: >-
           {{ ((1 - states('sensor.sabnzbd_free_disk_space') | float / states('sensor.sabnzbd_total_disk_space') | float) * 100) | round(1) }}
+  # Hive's native boosts (they count down on the thermostat), each one command as Zigbee2MQTT's
+  # SLR2 notes require; buttons so the dashboard and Siri (HomeKit Bridge) share them.
+  - button:
+      - name: Boost heating
+        unique_id: hera_boost_heating
+        icon: mdi:radiator
+        press:
+          - action: mqtt.publish
+            data:
+              topic: zigbee2mqtt/Hive Receiver/set
+              payload: >-
+                {"system_mode_heat": "emergency_heating", "temperature_setpoint_hold_duration_heat": 60,
+                "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ states('input_number.heating_comfort') | float }}}
+      - name: Boost hot water
+        unique_id: hera_boost_hot_water
+        icon: mdi:water-boiler
+        press:
+          - action: mqtt.publish
+            data:
+              topic: zigbee2mqtt/Hive Receiver/set
+              payload: >-
+                {"system_mode_water": "emergency_heating", "temperature_setpoint_hold_duration_water": 60,
+                "temperature_setpoint_hold_water": 1}
+  # Hot water as on/off for Siri: HomeKit would show the climate entity as a thermostat fixed at 22 °C.
+  - switch:
+      - name: Hot water
+        unique_id: hera_hot_water
+        icon: mdi:water-boiler
+        availability: "{{ has_value('climate.hive_receiver_water') }}"
+        state: "{{ not is_state('climate.hive_receiver_water', 'off') }}"
+        turn_on:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: climate.hive_receiver_water
+            data:
+              hvac_mode: heat
+        turn_off:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: climate.hive_receiver_water
+            data:
+              hvac_mode: "off"

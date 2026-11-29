@@ -561,10 +561,9 @@ views:
               columns: 6
 
       # ── Heating ───────────────────────────────────────────────────────
-      # The landlord's Hive (SLR2c receiver, SLT3c thermostat) through Zigbee2MQTT on hermes. The
-      # receiver only takes a target together with its hold flag, which the climate card can't
-      # send: the target is input_number.heating_target (configuration.yaml), and the boosts are
-      # single Zigbee2MQTT commands, Hive's own boost (it counts down on the thermostat).
+      # The landlord's Hive (SLR2c receiver, SLT3c thermostat) through Zigbee2MQTT on hermes.
+      # configuration.yaml runs it: schedules and presence (hera_heating_schedule,
+      # hera_hot_water_schedule), the receiver's one-command quirk, and the boost buttons.
       - type: grid
         cards:
           - type: heading
@@ -581,17 +580,9 @@ views:
             icon: mdi:radiator
             state_content: [state, current_temperature, hvac_action]
             features:
+              - type: target-temperature
               - type: climate-hvac-modes
                 hvac_modes: [heat, "off"]
-            grid_options:
-              columns: 12
-          - type: tile
-            entity: input_number.heating_target
-            name: Target
-            icon: mdi:thermometer
-            features:
-              - type: numeric-input
-                style: slider
             grid_options:
               columns: 12
           - type: tile
@@ -604,32 +595,53 @@ views:
                 hvac_modes: [heat, "off"]
             grid_options:
               columns: 12
-          - type: button
+          - type: tile
+            entity: button.boost_heating
             name: Boost heating 1h
-            icon: mdi:radiator
             tap_action:
               action: perform-action
-              perform_action: mqtt.publish
-              data:
-                topic: zigbee2mqtt/Hive Receiver/set
-                payload: >-
-                  {"system_mode_heat": "emergency_heating", "temperature_setpoint_hold_duration_heat": 60,
-                  "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": 21}
+              perform_action: button.press
+              target:
+                entity_id: button.boost_heating
             grid_options:
               columns: 6
-          - type: button
+          - type: tile
+            entity: button.boost_hot_water
             name: Boost hot water 1h
-            icon: mdi:water-boiler
             tap_action:
               action: perform-action
-              perform_action: mqtt.publish
-              data:
-                topic: zigbee2mqtt/Hive Receiver/set
-                payload: >-
-                  {"system_mode_water": "emergency_heating", "temperature_setpoint_hold_duration_water": 60,
-                  "temperature_setpoint_hold_water": 1}
+              perform_action: button.press
+              target:
+                entity_id: button.boost_hot_water
             grid_options:
               columns: 6
+          - type: tile
+            entity: schedule.heating
+            name: Heating hours
+            state_content: [state, next_event]
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: schedule.hot_water
+            name: Hot water hours
+            state_content: [state, next_event]
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: input_number.heating_comfort
+            name: Comfort
+            grid_options:
+              columns: 4
+          - type: tile
+            entity: input_number.heating_setback
+            name: Setback
+            grid_options:
+              columns: 4
+          - type: tile
+            entity: input_number.heating_away
+            name: Away
+            grid_options:
+              columns: 4
 
       # ── Energy today ──────────────────────────────────────────────────
       - type: grid

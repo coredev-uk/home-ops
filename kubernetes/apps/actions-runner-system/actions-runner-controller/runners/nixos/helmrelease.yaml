@@ -56,7 +56,9 @@ spec:
             securityContext:
               privileged: true
             # Kata sizes the VM from the limits: evaluation plus two parallel builds of up to four
-            # cores each (resources/nix.conf). The RuntimeClass adds 250m and 2304Mi on top.
+            # cores each (resources/nix.conf). The RuntimeClass adds 250m and 2304Mi on top. 16Gi:
+            # omp-native's fat-LTO rustc alone peaks at 8 GiB (19.3.0), which the old 8Gi VM
+            # OOM-killed on every omp update.
             resources:
               requests:
                 cpu: 100m
@@ -64,7 +66,7 @@ spec:
                 ephemeral-storage: 1Gi
               limits:
                 cpu: "4"
-                memory: 8Gi
+                memory: 16Gi
                 ephemeral-storage: 5Gi
             volumeMounts:
               - name: config

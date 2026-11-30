@@ -15,7 +15,9 @@ set -euo pipefail
 ulimit -n 1048576
 
 STORE_IMG=/store/store.img # /store is the hostPath /var/lib/nixos-runner-store on hyperion-1
-STORE_SIZE=55G             # sparse: the disk only holds what the store uses
+# sparse: the disk only holds what the store uses. 55G (the old Ceph claim's fit) filled up on an
+# empty store building atlas; hyperion-1's /var has ~400 GB free.
+STORE_SIZE=150G
 CLEAN_MARKER=/mnt/store/.stopped-cleanly
 GCROOTS=/nix/var/nix/gcroots/nixos-runner
 
@@ -36,6 +38,15 @@ new_image() {
   truncate -s "$STORE_SIZE" "$STORE_IMG"
   mkfs.ext4 -q -m 0 -L nix-store "$STORE_IMG"
 }
+# An image made smaller than STORE_SIZE (an older setting) grows to it; ext4 only grows offline
+# after a forced check.
+grow_image() {
+  [ "$(stat -c %s "$STORE_IMG")" -lt "$(numfmt --from=iec "$STORE_SIZE")" ] || return 0
+  log "growing $STORE_IMG to $STORE_SIZE"
+  truncate -s "$STORE_SIZE" "$STORE_IMG"
+  e2fsck -f -p "$STORE_IMG"
+  resize2fs "$STORE_IMG"
+}
 mount_image() {
   # A VM killed mid-job leaves the journal to replay; anything e2fsck cannot repair costs a full
   # re-download, not correctness, so start over instead of failing every job.
@@ -45,6 +56,7 @@ mount_image() {
     log "e2fsck exit $fsck_rc: store image is damaged"
     new_image
   fi
+  grow_image
   mkdir -p /mnt/store
   # Buffered, not --direct-io: direct I/O over virtiofs is slow.
   loop_dev=$(losetup --find --show "$STORE_IMG")

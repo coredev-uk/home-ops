@@ -119,6 +119,15 @@ spec:
           routes:
             - receiver: blackhole
               matchers: ['alertname = "InfoInhibitor"']
+            # vmalert failing its own rules: one cause (usually the metrics database refusing
+            # slow queries) fires dozens of these across rule groups, so they share one
+            # notification, resent at most every 30 minutes.
+            - receiver: pushover
+              matchers:
+                - 'alertname =~ "AlertingRulesError|RecordingRulesError|TooManyLogs"'
+                - 'namespace = "o11y"'
+              group_by: ["namespace"]
+              group_interval: 30m
             # The always-firing Watchdog alert as a heartbeat: to the buddy's Gatus, and to hermes'
             # (coredev-uk/nixos hosts/hermes/watchdog.nix), which alerts here when it stops.
             - receiver: heartbeats
@@ -170,7 +179,7 @@ spec:
                   {{ if and (eq .Status "firing") (eq .CommonLabels.severity "critical") }}1{{ else if and (eq .Status "firing") (eq .CommonLabels.severity "warning") }}0{{ else }}-1{{ end }}
                 sound: gamelan
                 title: >-
-                  [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}
+                  [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ or .CommonLabels.alertname "Monitoring rules failing" }}
                 token_file: /etc/vm/secrets/alertmanager-secret/ALERTMANAGER_PUSHOVER_TOKEN
                 ttl: 24h
                 url_title: View in Alertmanager

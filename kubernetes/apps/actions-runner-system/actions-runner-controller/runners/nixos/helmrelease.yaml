@@ -31,8 +31,13 @@ spec:
           runner: *name
       spec:
         # The Nix sandbox, the loop mount and qemu-i386's binfmt_misc entry need privilege; under
-        # kata it stops at the pod's own VM, with no host device or node filesystem in reach.
+        # kata it stops at the pod's own VM, with no host device in reach and only the store's
+        # directory of the node's filesystem.
         runtimeClassName: kata
+        # The store lives on this node's disk (volumes below), so the runner stays with it. Not
+        # hyperion-0: its memory is nearly all requested, and Jellyfin has to schedule there.
+        nodeSelector:
+          kubernetes.io/hostname: hyperion-1
         automountServiceAccountToken: false
         enableServiceLinks: false
         # envoy-external directly, not through Cloudflare, whose 100 MB request limit Attic's
@@ -80,9 +85,13 @@ spec:
           - name: config
             configMap:
               name: *name
+          # On the node's NVMe system disk (Talos' EPHEMERAL /var), not Ceph: the store is a cache,
+          # and Ceph's three replicas of every build write held up the whole cluster's storage
+          # (BlueStore slow ops, vmalert queries refused) while CI ran.
           - name: store
-            persistentVolumeClaim:
-              claimName: nixos-runner-store
+            hostPath:
+              path: /var/mnt/nixos-runner-store
+              type: DirectoryOrCreate
           - name: runner
             emptyDir:
               sizeLimit: 2Gi

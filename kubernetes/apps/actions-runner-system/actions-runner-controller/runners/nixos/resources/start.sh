@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The nixos runner (helmrelease.yaml): one GitHub Actions job of coredev-uk/nixos per pod, ARC's
 # ephemeral runner, run as root in the pod's Kata VM. The Nix store persists between jobs: an
-# ext4 image on a Ceph volume, loop-mounted over /nix, so a job only fetches and builds what
-# changed. Builds run in the Nix sandbox as nixbld users. i686-linux builds (Steam's 32-bit
-# graphics stack) run under qemu-i386: the VM's kernel has no 32-bit support, so they otherwise
-# fail with "Exec format error".
+# ext4 image on hyperion-1's NVMe (a hostPath), loop-mounted over /nix, so a job only fetches and
+# builds what changed. Builds run in the Nix sandbox as nixbld users. i686-linux builds (Steam's
+# 32-bit graphics stack) run under qemu-i386: the VM's kernel has no 32-bit support, so they
+# otherwise fail with "Exec format error".
 set -euo pipefail
 
 # Kata hands the VM an open-file limit of 2^30, which every build inherits. Programs that size a
@@ -14,8 +14,8 @@ set -euo pipefail
 # refused with "Invalid argument".
 ulimit -n 1048576
 
-STORE_IMG=/store/store.img # /store is the nixos-runner-store claim
-STORE_SIZE=55G             # sparse: Ceph only holds what the store uses; fits the 60Gi claim
+STORE_IMG=/store/store.img # /store is the hostPath /var/mnt/nixos-runner-store on hyperion-1
+STORE_SIZE=55G             # sparse: the disk only holds what the store uses
 CLEAN_MARKER=/mnt/store/.stopped-cleanly
 GCROOTS=/nix/var/nix/gcroots/nixos-runner
 
@@ -49,8 +49,8 @@ mount_image() {
   # Buffered, not --direct-io: direct I/O over virtiofs is slow.
   loop_dev=$(losetup --find --show "$STORE_IMG")
   # discard: space Nix frees is punched out of the sparse image. barrier=0: every journal commit
-  # and fsync would otherwise flush the image through virtiofs to Ceph. The store is a cache:
-  # after a VM is killed, the missing clean marker makes the next job check it.
+  # and fsync would otherwise flush the image through virtiofs to the node's disk. The store is a
+  # cache: after a VM is killed, the missing clean marker makes the next job check it.
   mount -o noatime,discard,barrier=0 "$loop_dev" /mnt/store
 }
 unmount_image() {
@@ -99,8 +99,8 @@ report_oom() {
   dmesg --notime 2>/dev/null | grep -E 'Killed process|out of memory' | tail -n 10 | sed 's/^/[nixos-runner]   /' || true
 }
 
-# Marks the store cleanly stopped: the one point its contents are flushed through to the Ceph
-# volume (the mount has no barriers). sync writes the image's dirty pages back, `sync FILE`
+# Marks the store cleanly stopped: the one point its contents are flushed through to the node's
+# disk (the mount has no barriers). sync writes the image's dirty pages back, `sync FILE`
 # fsyncs the image itself.
 # shellcheck disable=SC2329 # run by the EXIT trap below
 on_exit() {

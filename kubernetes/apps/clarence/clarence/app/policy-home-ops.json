@@ -194,7 +194,6 @@
   },
   "backups": {
     "ignore": [
-      "actions-runner-system/nixos-runner-store",
       "clarence/clarence-*-state",
       "clarence/trivy-cache",
       "default/atuin",

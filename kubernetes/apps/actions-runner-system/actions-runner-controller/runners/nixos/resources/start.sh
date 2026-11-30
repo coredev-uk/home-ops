@@ -14,7 +14,7 @@ set -euo pipefail
 # refused with "Invalid argument".
 ulimit -n 1048576
 
-STORE_IMG=/store/store.img # /store is the hostPath /var/mnt/nixos-runner-store on hyperion-1
+STORE_IMG=/store/store.img # /store is the hostPath /var/lib/nixos-runner-store on hyperion-1
 STORE_SIZE=55G             # sparse: the disk only holds what the store uses
 CLEAN_MARKER=/mnt/store/.stopped-cleanly
 GCROOTS=/nix/var/nix/gcroots/nixos-runner

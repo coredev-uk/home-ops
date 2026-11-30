@@ -87,10 +87,11 @@ spec:
               name: *name
           # On the node's NVMe system disk (Talos' EPHEMERAL /var), not Ceph: the store is a cache,
           # and Ceph's three replicas of every build write held up the whole cluster's storage
-          # (BlueStore slow ops, vmalert queries refused) while CI ran.
+          # (BlueStore slow ops, vmalert queries refused) while CI ran. Under /var/lib, like
+          # talos-logs-relay's: Talos keeps /var/mnt read-only, for its user volumes' mount points.
           - name: store
             hostPath:
-              path: /var/mnt/nixos-runner-store
+              path: /var/lib/nixos-runner-store
               type: DirectoryOrCreate
           - name: runner
             emptyDir:

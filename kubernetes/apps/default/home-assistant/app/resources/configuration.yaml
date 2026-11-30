@@ -135,9 +135,12 @@ automation hera:
         entity_id: zone.home
         below: 1
         for: "00:10:00"
+      # Arrival counts after a minute home: a tracker that briefly reports home (a laptop left in
+      # the flat, an iCloud refresh) otherwise warms an empty flat.
       - trigger: numeric_state
         entity_id: zone.home
         above: 0
+        for: "00:01:00"
       - trigger: state
         entity_id: binary_sensor.heading_home
         from: ["on", "off"]
@@ -203,6 +206,7 @@ automation hera:
       - trigger: numeric_state
         entity_id: zone.home
         above: 0
+        for: "00:01:00"
         id: arrived
       - trigger: homeassistant
         event: start
@@ -232,6 +236,7 @@ automation hera:
       - trigger: numeric_state
         entity_id: zone.home
         above: 0
+        for: "00:01:00"
     conditions:
       - condition: state
         entity_id: sun.sun
@@ -526,7 +531,9 @@ template:
         state: "{{ state_attr('climate.hive_receiver_water', 'hvac_action') == 'heating' }}"
   # On from when the phone starts towards home within 40 km (the commute is about 30 minutes)
   # until it arrives, moves away or goes further; it holds through stops, when Proximity's direction
-  # reads stationary. Proximity (UI-made, zone.home, 100 m tolerance) tracks person.resident.
+  # reads stationary, and for 10 minutes after turning off, so GPS jitter near home (it read "away
+  # from" 500 m out) doesn't drop the pre-heat. Proximity (UI-made, zone.home, 100 m tolerance)
+  # tracks person.resident.
   - triggers:
       - trigger: state
         entity_id:
@@ -537,6 +544,7 @@ template:
       - name: Heading home
         unique_id: hera_heading_home
         icon: mdi:home-import-outline
+        delay_off: "00:10:00"
         state: >-
           {%- set distance = states('sensor.home_nearest_distance') | float(-1) -%}
           {%- set direction = states('sensor.home_nearest_direction_of_travel') -%}

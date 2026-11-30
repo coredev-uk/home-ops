@@ -118,10 +118,13 @@ automation hera:
 
   # Heating: comfort in the schedule's hours, setback outside them, and away when nobody has been
   # home for 10 minutes (frost and damp protection, not off). Presence is zone.home, so office days
-  # and days at home need no schedule of their own. Asleep (binary_sensor.asleep) is away too: from
-  # falling asleep, even inside comfort hours, until waking or the next comfort hours start, so the
-  # morning warm-up still runs before the alarm. It acts only on changes: a target set by hand
-  # (thermostat, dashboard, Siri) or a boost holds until the next one.
+  # and days at home need no schedule of their own. Heading home (binary_sensor.heading_home) after
+  # 15:00 in comfort hours heats to comfort ahead of arriving: the commute is about 30 minutes,
+  # home around 17:50 Monday and Tuesday and 16:30 Thursday. Asleep (binary_sensor.asleep) is away
+  # too: from falling asleep, even inside comfort hours, until waking or the next comfort hours
+  # start, so the morning warm-up still runs before the alarm. It acts only on changes: a target set
+  # by hand (thermostat, dashboard, Siri) or a boost holds until the next one. If the receiver
+  # hasn't taken the target 45 seconds later, the phone is told.
   - id: hera_heating_schedule
     alias: Heat by schedule and presence
     mode: restart
@@ -136,6 +139,12 @@ automation hera:
         entity_id: zone.home
         above: 0
       - trigger: state
+        entity_id: binary_sensor.heading_home
+        from: ["on", "off"]
+        to: ["on", "off"]
+      - trigger: time
+        at: "15:00:00"
+      - trigger: state
         entity_id: binary_sensor.asleep
         from: ["on", "off"]
         to: ["on", "off"]
@@ -148,18 +157,35 @@ automation hera:
       - trigger: homeassistant
         event: start
     actions:
+      - variables:
+          target: >-
+            {%- set home = states('zone.home') | int(0) > 0 -%}
+            {%- set comfort_hours = is_state('schedule.heating', 'on') -%}
+            {%- set preheat = not home and comfort_hours and now().hour >= 15
+                  and is_state('binary_sensor.heading_home', 'on') -%}
+            {%- set asleep = is_state('binary_sensor.asleep', 'on') -%}
+            {%- set fell_asleep = asleep and trigger.id | default('') == 'asleep' -%}
+            {{ (states('input_number.heating_comfort') if preheat
+                else states('input_number.heating_away') if not home
+                else states('input_number.heating_away') if asleep and (fell_asleep or not comfort_hours)
+                else states('input_number.heating_comfort') if comfort_hours
+                else states('input_number.heating_setback')) | float }}
       - action: mqtt.publish
         data:
           topic: zigbee2mqtt/Hive Receiver/set
           payload: >-
-            {%- set comfort_hours = is_state('schedule.heating', 'on') -%}
-            {%- set asleep = is_state('binary_sensor.asleep', 'on') -%}
-            {%- set fell_asleep = asleep and trigger.id | default('') == 'asleep' -%}
-            {%- set target = states('input_number.heating_away') if states('zone.home') | int(0) == 0
-                  else states('input_number.heating_away') if asleep and (fell_asleep or not comfort_hours)
-                  else states('input_number.heating_comfort') if comfort_hours
-                  else states('input_number.heating_setback') -%}
-            {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ target | float }}}
+            {"system_mode_heat": "heat", "temperature_setpoint_hold_heat": 1, "occupied_heating_setpoint_heat": {{ target }}}
+      - delay: 45
+      - condition: template
+        value_template: "{{ state_attr('climate.hive_receiver_heat', 'temperature') | float(0) != target | float }}"
+      - action: notify.send_message
+        target:
+          entity_id: notify.resident_iphone
+        data:
+          title: Heating
+          message: >-
+            The Hive receiver hasn't taken {{ target }} °C (it reports
+            {{ state_attr('climate.hive_receiver_heat', 'temperature') }} °C).
 
   # Hot water: heat the cylinder in the schedule's hours while someone's home. Coming home outside
   # them changes nothing, so a boost started on the way home runs.
@@ -264,6 +290,73 @@ automation hera:
       - variables:
           display_light: "on"
       - *display_light_retry
+
+  # Heating faults, to the phone: Zigbee2MQTT offline (hermes, or its radio), the Hive receiver
+  # offline while Zigbee2MQTT is up (Zigbee2MQTT's availability pings), and the thermostat's battery
+  # low. Either outage leaves the thermostat running the boiler; only HA's control is gone.
+  - id: hera_heating_alerts
+    alias: Tell the phone about heating faults
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.zigbee2mqtt_bridge_connection_state
+        to: "off"
+        for: "00:10:00"
+        id: bridge
+      - trigger: state
+        entity_id: climate.hive_receiver_heat
+        to: unavailable
+        for: "00:15:00"
+        id: receiver
+      - trigger: numeric_state
+        entity_id: sensor.hive_thermostat_battery
+        below: 20
+        id: battery
+    conditions:
+      - "{{ trigger.id != 'receiver' or is_state('binary_sensor.zigbee2mqtt_bridge_connection_state', 'on') }}"
+    actions:
+      - action: notify.send_message
+        target:
+          entity_id: notify.resident_iphone
+        data:
+          title: Heating
+          message: >-
+            {%- if trigger.id == 'bridge' -%}
+              Zigbee2MQTT on hermes has been offline for 10 minutes: HA can't control the heating. The
+              thermostat still runs it.
+            {%- elif trigger.id == 'receiver' -%}
+              The Hive receiver has stopped answering for 15 minutes: HA can't control the heating.
+              The thermostat still runs it, if the receiver has power.
+            {%- else -%}
+              The Hive thermostat's battery is at {{ states('sensor.hive_thermostat_battery') }}%.
+            {%- endif -%}
+
+# Boiler hours: for comparing weeks, and against the gas cost Octopus reports.
+sensor:
+  - platform: history_stats
+    name: Heating today
+    unique_id: hera_heating_today
+    entity_id: binary_sensor.heating_running
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Heating this week
+    unique_id: hera_heating_this_week
+    entity_id: binary_sensor.heating_running
+    state: "on"
+    type: time
+    start: "{{ today_at() - timedelta(days=now().weekday()) }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Hot water today
+    unique_id: hera_hot_water_today
+    entity_id: binary_sensor.hot_water_running
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
 
 # Heating targets for hera_heating_schedule; set on the dashboard, kept across restarts.
 input_number:
@@ -422,6 +515,38 @@ template:
         unique_id: hera_asleep
         icon: mdi:sleep
         state: "{{ is_state('sensor.resident_iphone_focus_name', 'Sleep') }}"
+      # The boiler firing for each channel, as the receiver reports it (read every 2 minutes).
+      - name: Heating running
+        unique_id: hera_heating_running
+        icon: mdi:fire
+        state: "{{ state_attr('climate.hive_receiver_heat', 'hvac_action') == 'heating' }}"
+      - name: Hot water running
+        unique_id: hera_hot_water_running
+        icon: mdi:fire
+        state: "{{ state_attr('climate.hive_receiver_water', 'hvac_action') == 'heating' }}"
+  # On from when the phone starts towards home within 40 km (the commute is about 30 minutes)
+  # until it arrives, moves away or goes further; it holds through stops, when Proximity's direction
+  # reads stationary. Proximity (UI-made, zone.home, 100 m tolerance) tracks person.resident.
+  - triggers:
+      - trigger: state
+        entity_id:
+          - sensor.home_nearest_direction_of_travel
+          - sensor.home_nearest_distance
+          - zone.home
+    binary_sensor:
+      - name: Heading home
+        unique_id: hera_heading_home
+        icon: mdi:home-import-outline
+        state: >-
+          {%- set distance = states('sensor.home_nearest_distance') | float(-1) -%}
+          {%- set direction = states('sensor.home_nearest_direction_of_travel') -%}
+          {%- if states('zone.home') | int(0) > 0 or distance < 0 or distance > 40000 or direction == 'away_from' -%}
+            false
+          {%- elif direction == 'towards' -%}
+            true
+          {%- else -%}
+            {{ this.state == 'on' }}
+          {%- endif -%}
   - switch:
       # Hot water as on/off for Siri: HomeKit would show the climate entity as a thermostat fixed at 22 °C.
       - name: Hot water

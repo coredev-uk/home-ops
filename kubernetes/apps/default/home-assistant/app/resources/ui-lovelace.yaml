@@ -582,6 +582,9 @@ views:
               - type: entity
                 entity: binary_sensor.asleep
                 icon: mdi:sleep
+              - type: entity
+                entity: binary_sensor.heading_home
+                icon: mdi:home-import-outline
           - type: tile
             entity: climate.hive_receiver_heat
             name: Heating
@@ -644,6 +647,40 @@ views:
             name: Away
             grid_options:
               columns: 4
+          # Boiler hours (history_stats on the receiver's firing state), to compare weeks; the gas
+          # cost is under Energy today.
+          - type: heading
+            heading: Boiler
+            heading_style: subtitle
+            icon: mdi:fire
+          - type: tile
+            entity: sensor.heating_today
+            name: Heating today
+            grid_options:
+              columns: 4
+          - type: tile
+            entity: sensor.heating_this_week
+            name: This week
+            grid_options:
+              columns: 4
+          - type: tile
+            entity: sensor.hot_water_today
+            name: Hot water today
+            grid_options:
+              columns: 4
+          - type: statistics-graph
+            title: Heating hours per day
+            entities:
+              - entity: sensor.heating_today
+                name: Heating
+              - entity: sensor.hot_water_today
+                name: Hot water
+            stat_types: [max]
+            period: day
+            days_to_show: 14
+            chart_type: bar
+            grid_options:
+              columns: 12
 
       # ── Energy today ──────────────────────────────────────────────────
       - type: grid

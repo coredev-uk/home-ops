@@ -108,7 +108,9 @@ report_oom() {
   done </proc/vmstat
   [ "$kills" -gt 0 ] || return 0
   log "OOM: the VM's kernel killed $kills process(es) during this pod"
-  dmesg --notime 2>/dev/null | grep -E 'Killed process|out of memory' | tail -n 10 | sed 's/^/[nixos-runner]   /' || true
+  # The image has no sed.
+  dmesg --notime 2>/dev/null | grep -E 'Killed process|out of memory' | tail -n 10 |
+    while IFS= read -r line; do log "  $line"; done || true
 }
 
 # Marks the store cleanly stopped: the one point its contents are flushed through to the node's

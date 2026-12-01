@@ -51,10 +51,14 @@ spec:
       # upstream and get Cloudflare's IPv6 and ECH config. Browsers then send ECH to the LAN
       # gateway, which cannot accept it, and check its *.hera.ac certificate against
       # cloudflare-ech.com: a certificate error. The LAN-only names never go upstream either.
-      # The gateway's own names: its static records under .internal (k8s.internal, unifi.internal)
-      # and the infra.octanet.cloud forward. Clients on Default ask Pi-hole only (no gateway
-      # fallback, no UniFi DNS redirect), so Pi-hole hands these to the gateway.
-      FTLCONF_misc_dnsmasq_lines: local=/external.hera.ac/;local=/internal.hera.ac/;local=/t3-gateway.hera.ac/;server=/internal/192.168.100.1;server=/infra.octanet.cloud/192.168.100.1
+      # The gateway's own names, for clients that ask Pi-hole only (Default has no gateway
+      # fallback and no UniFi DNS redirect). Pi-hole keeps every .internal name local
+      # (RFC 9476), so a forward to the gateway never fires: its static .internal records
+      # (UniFi, Settings, Routing, DNS) are copied here as host records instead, and must
+      # change in both places. infra.octanet.cloud is a zone the gateway forwards on.
+      # dns.hosts can't carry them: external-dns writes that list through the API, which a
+      # FTLCONF_dns_hosts value would lock.
+      FTLCONF_misc_dnsmasq_lines: local=/external.hera.ac/;local=/internal.hera.ac/;local=/t3-gateway.hera.ac/;host-record=k8s.internal,192.168.110.10;host-record=unifi.internal,192.168.100.1;server=/infra.octanet.cloud/192.168.100.1
       # DHCP client names (.localdomain) and their reverse lookups come from the gateway too.
       FTLCONF_dns_revServers: true,192.168.0.0/16,192.168.100.1,localdomain
     serviceDns:

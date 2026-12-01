@@ -1,0 +1,116 @@
+---
+# Cupboard (github.com/coredev-uk/cupboard): the kitchen's stock, meal suggestions and the Tesco
+# list. The SQLite database lives in /data, backed up by kopiur (ks.yaml). docs/cupboard.md.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cupboard
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.3.0
+  interval: 1h
+  values:
+    controllers:
+      cupboard:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            # Built from coredev-uk/cupboard main; the tag is the commit SHA, pinned by digest.
+            # Clarence's privatePins proposes newer builds.
+            image:
+              repository: ghcr.io/coredev-uk/cupboard
+              tag: f3dd42311ce7895970a0ae0eacab20c0b94cbce1@sha256:474649d663236fde5f0e899ef5f6110db214027f3944bf3e663d9d640d8646f1
+            env:
+              TZ: Europe/London
+              PORT: &port 8080
+              DATA_DIR: /data
+              OPENROUTER_MODEL: anthropic/claude-haiku-5.5
+              MEALIE_URL: http://mealie.default.svc.cluster.local:9000
+              MEALIE_PUBLIC_URL: https://mealie.hera.ac
+            envFrom:
+              - secretRef:
+                  name: cupboard-secret
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  timeoutSeconds: 5
+                  failureThreshold: 30
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+        statefulset:
+          podManagementPolicy: Parallel
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              size: 1Gi
+              storageClass: ceph-block
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              globalMounts:
+                - path: /data
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    # Behind Pocket ID (securitypolicy.yaml), so Gatus sees Envoy's redirect to the sign-in rather
+    # than the app, like kopiur's console: no endpoint annotation.
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.hera.ac"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+    persistence:
+      tmp:
+        type: emptyDir

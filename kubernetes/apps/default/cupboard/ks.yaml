@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cupboard
+spec:
+  components:
+    - ../../../../components/kopiur/statefulset
+  dependsOn:
+    - name: kopiur
+      namespace: kopiur-system
+    - name: rook-ceph-cluster
+      namespace: rook-ceph
+  interval: 1h
+  path: ./kubernetes/apps/default/cupboard/app
+  postBuild:
+    substitute:
+      APP: cupboard
+      # The image runs as distroless nonroot; the restore mover and snapshots write as that user.
+      KOPIUR_PUID: "65532"
+      KOPIUR_PGID: "65532"
+      # Matches the config volumeClaimTemplate's size.
+      KOPIUR_CAPACITY: 1Gi
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: cupboard
+    namespace: flux-system
+  targetNamespace: default

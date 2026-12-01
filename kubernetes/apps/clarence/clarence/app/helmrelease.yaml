@@ -139,6 +139,28 @@ spec:
             probes: *probes
             securityContext: *securityContext
             resources: *resources
+      # cupboard serves coredev-uk/cupboard, the pantry app: like nixos, nothing deploys from
+      # Clarence's side (a merge builds an image this file's pin follows through privatePins), so
+      # no Kubernetes API access.
+      cupboard:
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        serviceAccount:
+          identifier: cupboard
+        pod:
+          automountServiceAccountToken: false
+          terminationGracePeriodSeconds: 300
+        containers:
+          app:
+            image: *image
+            args:
+              - -policy=/etc/clarence/config/policy.json
+              - -secrets=/etc/clarence/secret
+              - -state=/var/lib/clarence/state.db
+            probes: *probes
+            securityContext: *securityContext
+            resources: *resources
     defaultPodOptions:
       imagePullSecrets:
         - name: clarence-ghcr-pull
@@ -160,6 +182,9 @@ spec:
         automountServiceAccountToken: false
       nixos:
         forceRename: clarence-nixos
+        automountServiceAccountToken: false
+      cupboard:
+        forceRename: clarence-cupboard
         automountServiceAccountToken: false
     # Read-only: Clarence maps changed files onto the Kustomizations and HelmReleases that deploy
     # them, gates merges on node, Ceph and tuppr health, and checks the deploy afterwards.
@@ -226,6 +251,11 @@ spec:
         ports:
           http:
             port: *port
+      cupboard:
+        controller: cupboard
+        ports:
+          http:
+            port: *port
     # GitHub's webhook deliveries for every repository arrive at the home-ops controller, which
     # checks the signature and forwards other repositories' deliveries to their controller
     # (webhook.peers in policy-home-ops.json). Only /webhook is public; /metrics stays inside.
@@ -285,6 +315,14 @@ spec:
             relabelings:
               - targetLabel: repo
                 replacement: nixos
+      cupboard:
+        service:
+          identifier: cupboard
+        endpoints:
+          - port: http
+            relabelings:
+              - targetLabel: repo
+                replacement: cupboard
     persistence:
       config-home-ops:
         type: configMap
@@ -333,6 +371,14 @@ spec:
         globalMounts:
           - path: /etc/clarence/registry
             readOnly: true
+      config-cupboard:
+        type: configMap
+        name: clarence-cupboard-policy
+        advancedMounts:
+          cupboard:
+            app:
+              - path: /etc/clarence/config
+                readOnly: true
       state-home-ops:
         existingClaim: clarence-home-ops-state
         advancedMounts:
@@ -357,6 +403,12 @@ spec:
           nixos:
             app:
               - path: /var/lib/clarence
+      state-cupboard:
+        existingClaim: clarence-cupboard-state
+        advancedMounts:
+          cupboard:
+            app:
+              - path: /var/lib/clarence
       # The Trivy client's cache (security.cacheDir): the Java index, fetched on the first image
       # with JAR files, and the layers it unpacks while scanning. sona-go scans nothing.
       trivy-cache:
@@ -367,6 +419,9 @@ spec:
             app:
               - path: /var/cache/trivy
           self:
+            app:
+              - path: /var/cache/trivy
+          cupboard:
             app:
               - path: /var/cache/trivy
       # kubeconform's schema cache; the root filesystem is read-only.

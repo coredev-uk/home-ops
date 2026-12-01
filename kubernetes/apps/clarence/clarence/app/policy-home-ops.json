@@ -128,7 +128,8 @@
     "peers": {
       "coredev-uk/sona-go": "http://clarence-sona-go.clarence.svc.cluster.local:8080",
       "coredev-uk/clarence": "http://clarence-self.clarence.svc.cluster.local:8080",
-      "coredev-uk/nixos": "http://clarence-nixos.clarence.svc.cluster.local:8080"
+      "coredev-uk/nixos": "http://clarence-nixos.clarence.svc.cluster.local:8080",
+      "coredev-uk/cupboard": "http://clarence-cupboard.clarence.svc.cluster.local:8080"
     }
   },
   "health": {
@@ -190,7 +191,11 @@
   },
   "privatePins": {
     "everyHours": 24,
-    "include": ["ghcr.io/coredev-uk/clarence", "ghcr.io/coredev-uk/t3"]
+    "include": [
+      "ghcr.io/coredev-uk/clarence",
+      "ghcr.io/coredev-uk/cupboard",
+      "ghcr.io/coredev-uk/t3"
+    ]
   },
   "backups": {
     "ignore": [

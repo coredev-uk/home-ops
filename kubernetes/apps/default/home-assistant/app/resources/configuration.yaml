@@ -535,9 +535,9 @@ template:
   # from" 500 m out) doesn't drop the pre-heat. Proximity (UI-made, zone.home, 100 m tolerance)
   # tracks person.resident. iOS reports location rarely while driving (it first noticed a commute
   # 20 minutes in), but reports leaving a zone at once: leaving a work zone after 15:00 counts as
-  # heading home for 75 minutes, whatever the direction reads. A work zone is any UI-made zone
-  # whose name starts with "Work" (the person's state is the zone's name), so its place stays in HA
-  # and another workplace needs only a new zone.
+  # heading home for 45 minutes (the drive is 30 at most), whatever the direction reads. A work
+  # zone is any UI-made zone whose name starts with "Work" (the person's state is the zone's name),
+  # so its place stays in HA and another workplace needs only a new zone.
   - triggers:
       - trigger: state
         entity_id:
@@ -567,12 +567,12 @@ template:
                 and (trigger.from_state.state | string).startswith('Work')
                 and not (trigger.to_state.state | string).startswith('Work') -%}
           {%- set left = now() if left_now else as_datetime(this.attributes.get('left_work_at', ''), none) -%}
-          {%- set from_work = left is not none and as_local(left).hour >= 15 and now() - left < timedelta(minutes=75) -%}
+          {%- set from_work = left is not none and as_local(left).hour >= 15 and now() - left < timedelta(minutes=45) -%}
           {%- if states('zone.home') | int(0) > 0 or distance > 40000 -%}
             false
           {%- elif from_work -%}
             true
-          {#- Past the 75 minutes, a stop on the way (shops, the gym) isn't heading home. -#}
+          {#- Past the 45 minutes, a stop on the way (shops, the gym) isn't heading home. -#}
           {%- elif left is not none and now() - left < timedelta(hours=4) -%}
             {{ direction == 'towards' }}
           {%- elif distance < 0 or direction == 'away_from' -%}

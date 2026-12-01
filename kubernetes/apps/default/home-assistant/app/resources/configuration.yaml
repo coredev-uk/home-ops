@@ -533,22 +533,49 @@ template:
   # until it arrives, moves away or goes further; it holds through stops, when Proximity's direction
   # reads stationary, and for 10 minutes after turning off, so GPS jitter near home (it read "away
   # from" 500 m out) doesn't drop the pre-heat. Proximity (UI-made, zone.home, 100 m tolerance)
-  # tracks person.resident.
+  # tracks person.resident. iOS reports location rarely while driving (it first noticed a commute
+  # 20 minutes in), but reports leaving a zone at once: leaving a work zone after 15:00 counts as
+  # heading home for 75 minutes, whatever the direction reads. A work zone is any UI-made zone
+  # whose name starts with "Work" (the person's state is the zone's name), so its place stays in HA
+  # and another workplace needs only a new zone.
   - triggers:
       - trigger: state
         entity_id:
           - sensor.home_nearest_direction_of_travel
           - sensor.home_nearest_distance
           - zone.home
+      - trigger: state
+        entity_id: person.resident
+        id: person
+      - trigger: time_pattern
+        minutes: /5
     binary_sensor:
       - name: Heading home
         unique_id: hera_heading_home
         icon: mdi:home-import-outline
         delay_off: "00:10:00"
+        attributes:
+          left_work_at: >-
+            {%- set left_now = trigger.id == 'person' and trigger.from_state is not none and trigger.to_state is not none
+                  and (trigger.from_state.state | string).startswith('Work')
+                  and not (trigger.to_state.state | string).startswith('Work') -%}
+            {{ now().isoformat() if left_now else this.attributes.get('left_work_at', '') }}
         state: >-
           {%- set distance = states('sensor.home_nearest_distance') | float(-1) -%}
           {%- set direction = states('sensor.home_nearest_direction_of_travel') -%}
-          {%- if states('zone.home') | int(0) > 0 or distance < 0 or distance > 40000 or direction == 'away_from' -%}
+          {%- set left_now = trigger.id == 'person' and trigger.from_state is not none and trigger.to_state is not none
+                and (trigger.from_state.state | string).startswith('Work')
+                and not (trigger.to_state.state | string).startswith('Work') -%}
+          {%- set left = now() if left_now else as_datetime(this.attributes.get('left_work_at', ''), none) -%}
+          {%- set from_work = left is not none and as_local(left).hour >= 15 and now() - left < timedelta(minutes=75) -%}
+          {%- if states('zone.home') | int(0) > 0 or distance > 40000 -%}
+            false
+          {%- elif from_work -%}
+            true
+          {#- Past the 75 minutes, a stop on the way (shops, the gym) isn't heading home. -#}
+          {%- elif left is not none and now() - left < timedelta(hours=4) -%}
+            {{ direction == 'towards' }}
+          {%- elif distance < 0 or direction == 'away_from' -%}
             false
           {%- elif direction == 'towards' -%}
             true

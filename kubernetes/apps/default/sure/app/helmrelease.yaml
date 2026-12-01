@@ -23,7 +23,7 @@ spec:
           app:
             image: &image
               repository: ghcr.io/we-promise/sure
-              tag: 0.7.6-hotfix.2@sha256:08f4fb26cedd0e5743792178ee744c1ea8b3ccd8cd9da1941ffc3ba7ef16ae6c
+              tag: 0.7.7@sha256:028986bfc868cd3d3ba58a82b85aa741700ecf7d3a1da29e2592f3278c533913
             # Default CMD `./bin/rails server`: the image entrypoint runs
             # `db:prepare` (migrations) before starting Puma.
             env: &env

@@ -296,6 +296,35 @@ automation hera:
           display_light: "on"
       - *display_light_retry
 
+  # After leaving a work zone after 15:00 (binary_sensor.heading_home's left_work_at), ask the phone
+  # for its location every 5 minutes for 45 minutes or until home: iOS sends none of its own while
+  # driving, and heading_home judges the drive by the distance. A silent push the Companion app
+  # answers in seconds; at most 9 a day. The notify service is named after the phone, so it's built
+  # from the notify entity's device rather than written here.
+  - id: hera_heading_home_locate
+    alias: Locate the phone on the way home from work
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.heading_home
+        attribute: left_work_at
+    conditions:
+      - "{{ as_datetime(state_attr('binary_sensor.heading_home', 'left_work_at'), none) is not none }}"
+    actions:
+      - variables:
+          left: "{{ state_attr('binary_sensor.heading_home', 'left_work_at') }}"
+          notify_service: "notify.mobile_app_{{ device_attr('notify.resident_iphone', 'name') | slugify }}"
+      - repeat:
+          while:
+            - "{{ as_local(as_datetime(left)).hour >= 15 and now() - as_datetime(left) < timedelta(minutes=45) }}"
+            - "{{ states('zone.home') | int(0) == 0 }}"
+          sequence:
+            - delay: "00:05:00"
+            - action: "{{ notify_service }}"
+              continue_on_error: true
+              data:
+                message: request_location_update
+
   # Heating faults, to the phone: Zigbee2MQTT offline (hermes, or its radio), the Hive receiver
   # offline while Zigbee2MQTT is up (Zigbee2MQTT's availability pings), and the thermostat's battery
   # low. Either outage leaves the thermostat running the boiler; only HA's control is gone.
@@ -534,10 +563,13 @@ template:
   # reads stationary, and for 10 minutes after turning off, so GPS jitter near home (it read "away
   # from" 500 m out) doesn't drop the pre-heat. Proximity (UI-made, zone.home, 100 m tolerance)
   # tracks person.resident. iOS reports location rarely while driving (it first noticed a commute
-  # 20 minutes in), but reports leaving a zone at once: leaving a work zone after 15:00 counts as
-  # heading home for 45 minutes (the drive is 30 at most), whatever the direction reads. A work
-  # zone is any UI-made zone whose name starts with "Work" (the person's state is the zone's name),
-  # so its place stays in HA and another workplace needs only a new zone.
+  # 20 minutes in), but reports leaving a zone at once. So leaving a work zone after 15:00 starts
+  # the pre-heat and notes the distance from home; for the next 45 minutes (the drive is 30 at
+  # most) hera_heading_home_locate asks the phone for its location every 5 minutes, and the
+  # distance decides: over 1 km further away than at the start, or after 15 minutes not 1 km
+  # closer, isn't heading home. A work zone is any UI-made zone whose name starts with "Work" (the
+  # person's state is the zone's name), so its place stays in HA and another workplace needs only
+  # a new zone.
   - triggers:
       - trigger: state
         entity_id:
@@ -560,6 +592,11 @@ template:
                   and (trigger.from_state.state | string).startswith('Work')
                   and not (trigger.to_state.state | string).startswith('Work') -%}
             {{ now().isoformat() if left_now else this.attributes.get('left_work_at', '') }}
+          left_work_distance: >-
+            {%- set left_now = trigger.id == 'person' and trigger.from_state is not none and trigger.to_state is not none
+                  and (trigger.from_state.state | string).startswith('Work')
+                  and not (trigger.to_state.state | string).startswith('Work') -%}
+            {{ states('sensor.home_nearest_distance') | float(-1) if left_now else this.attributes.get('left_work_distance', -1) }}
         state: >-
           {%- set distance = states('sensor.home_nearest_distance') | float(-1) -%}
           {%- set direction = states('sensor.home_nearest_direction_of_travel') -%}
@@ -567,11 +604,14 @@ template:
                 and (trigger.from_state.state | string).startswith('Work')
                 and not (trigger.to_state.state | string).startswith('Work') -%}
           {%- set left = now() if left_now else as_datetime(this.attributes.get('left_work_at', ''), none) -%}
-          {%- set from_work = left is not none and as_local(left).hour >= 15 and now() - left < timedelta(minutes=45) -%}
+          {%- set start = distance if left_now else this.attributes.get('left_work_distance', -1) | float(-1) -%}
+          {%- set minutes = ((now() - left).total_seconds() / 60) if left is not none else 99999 -%}
+          {%- set from_work = left is not none and as_local(left).hour >= 15 and minutes < 45 -%}
           {%- if states('zone.home') | int(0) > 0 or distance > 40000 -%}
             false
           {%- elif from_work -%}
-            true
+            {#- No start distance (Proximity had none): trust the departure. -#}
+            {{ start <= 0 or (distance <= start + 1000 and (minutes < 15 or distance <= start - 1000)) }}
           {#- Past the 45 minutes, a stop on the way (shops, the gym) isn't heading home. -#}
           {%- elif left is not none and now() - left < timedelta(hours=4) -%}
             {{ direction == 'towards' }}

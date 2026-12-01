@@ -503,6 +503,10 @@ pages:
 
               - title: Personal
                 links:
+                  - title: Cupboard
+                    url: https://cupboard.hera.ac
+                    # Pocket ID serves the client's logo without a sign-in; the app's own is behind it.
+                    icon: https://id.hera.ac/api/oidc/clients/db812180-74fc-4d92-9f5f-318dbb9f6afb/logo?light=false
                   - title: Home Assistant
                     url: https://hass.hera.ac
                     icon: di:home-assistant

@@ -21,6 +21,9 @@ configMapGenerator:
   - name: clarence-nixos-policy
     files:
       - policy.json=./policy-nixos.json
+  - name: clarence-cupboard-policy
+    files:
+      - policy.json=./policy-cupboard.json
   - name: clarence-dashboard
     files:
       - clarence.json=./resources/clarence.json

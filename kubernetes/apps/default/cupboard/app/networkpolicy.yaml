@@ -1,0 +1,21 @@
+---
+# Only envoy-internal reaches the port: the app has no auth of its own, Envoy's OIDC login
+# (securitypolicy.yaml) is the only way in. Egress stays open for OpenRouter and Mealie.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cupboard
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cupboard
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

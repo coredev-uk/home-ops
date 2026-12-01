@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+# Sign-in to Cupboard through Pocket ID (client "Cupboard"; restrict it to the household's group in
+# Pocket ID). The app has no auth of its own: networkpolicy.yaml keeps everything but
+# envoy-internal off the port, so whoever reaches it has signed in. The client ID and secret come
+# from the cupboard-oidc Secret (externalsecret.yaml).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: cupboard
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: cupboard
+  oidc:
+    provider:
+      issuer: https://id.hera.ac
+    clientIDRef:
+      name: cupboard-oidc
+    clientSecret:
+      name: cupboard-oidc
+    scopes: ["openid", "profile", "email", "groups"]
+    redirectURL: https://cupboard.hera.ac/oauth2/callback
+    refreshToken: true
+    # Clears Envoy's session and ends the Pocket ID one, which returns to https://cupboard.hera.ac/.
+    logoutPath: /oauth2/logout
+    # A home-screen app should not ask for the passkey every few days. Envoy uses the lifetimes
+    # Pocket ID reports; these apply only where it reports none (the refresh token's is a week).
+    defaultTokenTTL: 24h
+    defaultRefreshTokenTTL: 720h

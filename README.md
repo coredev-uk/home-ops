@@ -19,7 +19,8 @@ A single Talos Kubernetes cluster, reconciled by Flux from this repository.
 [Renovate and Clarence](docs/renovate-and-clarence.md) •
 [Nix cache](docs/nix-cache.md) •
 [octo-sts](docs/octo-sts.md) •
-[T3 Code](docs/t3.md)
+[T3 Code](docs/t3.md) •
+[Cupboard](docs/cupboard.md)
 
 <br clear="left">
 

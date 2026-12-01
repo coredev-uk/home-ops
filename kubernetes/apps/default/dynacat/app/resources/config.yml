@@ -453,8 +453,10 @@ pages:
 
           # Six groups, so the grid fills evenly at both three columns (wide)
           # and two (laptop): the cluster row first, then the media row. Icons are
-          # all the full-colour set from Dashboard Icons (di:), like the Pocket ID
-          # app icons; Pocket ID itself shows the HyperionID mark.
+          # the full-colour Dashboard Icons (di:), like the Pocket ID app icons;
+          # Pocket ID itself shows the HyperionID mark. Dashboard Icons dropped the
+          # ones selfh.st also carries (homarr-labs/dashboard-icons#3014), so those
+          # come from selfh.st (sh:), also full colour.
           - type: bookmarks
             title: Services
             groups:
@@ -484,13 +486,13 @@ pages:
                 links:
                   - title: Status
                     url: https://status.hera.ac
-                    icon: di:gatus
+                    icon: sh:gatus
                   - title: Grafana
                     url: https://grafana.hera.ac
                     icon: di:grafana
                   - title: VictoriaMetrics
                     url: https://prometheus.hera.ac
-                    icon: di:victoriametrics
+                    icon: sh:victoriametrics
                   - title: Alertmanager
                     url: https://alertmanager.hera.ac
                     icon: di:alertmanager
@@ -509,7 +511,7 @@ pages:
                     icon: https://id.hera.ac/api/oidc/clients/db812180-74fc-4d92-9f5f-318dbb9f6afb/logo?light=false
                   - title: Home Assistant
                     url: https://hass.hera.ac
-                    icon: di:home-assistant
+                    icon: sh:home-assistant
                   - title: Docs
                     url: https://docs.hera.ac
                     icon: di:outline
@@ -524,7 +526,7 @@ pages:
                 links:
                   - title: Plex
                     url: https://plex.hera.ac/web
-                    icon: di:plex
+                    icon: sh:plex
                   - title: Jellyfin
                     url: https://jellyfin.hera.ac
                     icon: di:jellyfin
@@ -533,7 +535,7 @@ pages:
                     icon: di:seerr
                   - title: Tautulli
                     url: https://tautulli.hera.ac
-                    icon: di:tautulli
+                    icon: sh:tautulli
                   - title: Maintainerr
                     url: https://maintainerr.hera.ac
                     icon: di:maintainerr

@@ -274,7 +274,6 @@ views:
               - type: light-brightness
             grid_options:
               columns: 6
-          # The Wemo plug, over Bluetooth through hermes: a command can take several seconds.
           - type: tile
             entity: switch.display_light
             name: Display light

@@ -55,8 +55,8 @@ spec:
               claims:
                 - name: gpu
               requests:
-                cpu: 900m
-                memory: 864Mi
+                cpu: 30m
+                memory: 240Mi
               limits:
                 memory: 4Gi
         statefulset:

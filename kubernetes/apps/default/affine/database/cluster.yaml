@@ -3,7 +3,7 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
-  name: outline-postgres
+  name: affine-postgres
 spec:
   instances: 1
   # One instance: a PDB would block every node drain (Talos upgrades). Drains move the primary instead.
@@ -39,7 +39,13 @@ spec:
       memory: 1Gi
   bootstrap:
     initdb:
-      database: outline
-      owner: outline
+      database: affine
+      owner: affine
       secret:
-        name: outline-postgres-credentials
+        name: affine-postgres-credentials
+      # AFFiNE's migrations need pgvector and pgcrypto, and only create them when they are
+      # missing. Both ship in the catalog's `standard` image; creating them here, as postgres at
+      # bootstrap, means the migrations never depend on what the affine role may create.
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS vector
+        - CREATE EXTENSION IF NOT EXISTS pgcrypto

@@ -1,0 +1,159 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: affine
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.3.0
+  interval: 1h
+  values:
+    controllers:
+      affine:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Upstream's compose runs this as a one-off container before the server: Prisma
+          # migrations, then AFFiNE's data migrations. Both are no-ops once applied.
+          migrate:
+            image: &image
+              repository: ghcr.io/toeverything/affine
+              tag: 0.27.4@sha256:b649f5ce2384ffdf13c23bccf81d759e15973d59d0b0058af65d895a84373099
+            command: ["node", "./scripts/self-host-predeploy.js"]
+            env: &env
+              TZ: Europe/London
+              # The image has no user of its own and upstream runs it as root, keeping
+              # everything under /root/.affine. AFFiNE builds those paths from the home
+              # directory, so HOME moves them: ~/.affine/storage is the claim and
+              # ~/.affine/config the secret (see persistence).
+              HOME: /home/affine
+              AFFINE_SERVER_EXTERNAL_URL: https://docs.hera.ac
+              AFFINE_SERVER_PORT: &port 3010
+              REDIS_SERVER_HOST: affine-valkey
+            envFrom: &envFrom
+              - secretRef:
+                  name: affine-secret
+            resources: &resources
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 1536Mi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            env: *env
+            envFrom: *envFrom
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /info
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /info
+                    port: *port
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /info
+                    port: *port
+                  timeoutSeconds: 5
+                  failureThreshold: 60
+            resources: *resources
+            securityContext: *securityContext
+        statefulset:
+          podManagementPolicy: Parallel
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              size: 10Gi
+              storageClass: ceph-block
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              globalMounts:
+                - path: /home/affine/.affine/storage
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            conditions: ["[STATUS] == 200"]
+            path: /info
+        hostnames:
+          - docs.hera.ac
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+            # AFFiNE has no server-side switch for telemetry. The web app it serves posts
+            # usage events (with the signed-in account's email and name) to app.affine.pro
+            # and errors to Sentry unless each browser turns "Enable telemetry" off. This
+            # header makes the browser refuse every connection that is not to this host,
+            # so neither is ever sent. It does not reach the desktop and mobile apps, which
+            # bundle their own copy of the web app: there the in-app setting is the only
+            # switch.
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Content-Security-Policy
+                      value: "connect-src 'self' wss://docs.hera.ac blob: data:"
+    persistence:
+      home:
+        type: emptyDir
+        globalMounts:
+          - path: /home/affine
+      # The server writes its generated GraphQL schema to /app/src/schema.gql at every start.
+      # The path is hardcoded and the image ships no /app/src, so the read-only root needs it.
+      graphql-schema:
+        type: emptyDir
+        globalMounts:
+          - path: /app/src
+      config-files:
+        type: secret
+        name: affine-config-secret
+        globalMounts:
+          - path: /home/affine/.affine/config
+            readOnly: true
+      tmp:
+        type: emptyDir

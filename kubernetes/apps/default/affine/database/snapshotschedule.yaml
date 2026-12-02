@@ -3,10 +3,10 @@
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: SnapshotSchedule
 metadata:
-  name: outline-postgres-1
+  name: affine-postgres-1
 spec:
   policyRef:
-    name: outline-postgres-1
+    name: affine-postgres-1
   schedule:
     cron: H */2 * * *
     runOnCreate: true

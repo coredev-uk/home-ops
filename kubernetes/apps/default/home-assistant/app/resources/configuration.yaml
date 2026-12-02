@@ -228,8 +228,7 @@ automation hera:
                   hvac_mode: "off"
 
   # Lights, moved here from Apple Home's automations; its scenes stay there for Siri. The display
-  # light is the Wemo plug, over Bluetooth through hermes on a weak link that drops some commands,
-  # so each automation sets display_light and retries it (up to 3 tries) until the plug reports it.
+  # light is a Zigbee plug (SONOFF S60ZBTPG) on hermes' Zigbee2MQTT.
   - id: hera_lights_arriving
     alias: Living room lights on when arriving after sunset
     triggers:
@@ -245,16 +244,9 @@ automation hera:
       - action: light.turn_on
         target:
           entity_id: [light.door_lamp, light.window_lamp]
-      - variables:
-          display_light: "on"
-      - &display_light_retry
-        repeat:
-          sequence:
-            - action: switch.turn_{{ display_light }}
-              target:
-                entity_id: switch.display_light
-              continue_on_error: true
-          until: "{{ is_state('switch.display_light', display_light) or repeat.index >= 3 }}"
+      - action: switch.turn_on
+        target:
+          entity_id: switch.display_light
 
   # Everything off once the last person has been gone 5 minutes. The lights are listed: HA's "all"
   # would include browser_mod's screens.
@@ -269,9 +261,9 @@ automation hera:
       - action: light.turn_off
         target:
           entity_id: [light.door_lamp, light.window_lamp, light.bedside_lamp, light.desk_strip]
-      - variables:
-          display_light: "off"
-      - *display_light_retry
+      - action: switch.turn_off
+        target:
+          entity_id: switch.display_light
 
   # Sleep Focus ending before sunrise: the bedside lamp and the living room.
   - id: hera_lights_good_morning
@@ -292,9 +284,9 @@ automation hera:
       - action: light.turn_on
         target:
           entity_id: [light.bedside_lamp, light.door_lamp, light.window_lamp]
-      - variables:
-          display_light: "on"
-      - *display_light_retry
+      - action: switch.turn_on
+        target:
+          entity_id: switch.display_light
 
   # After leaving a work zone after 15:00 (binary_sensor.heading_home's left_work_at), ask the phone
   # for its location every 5 minutes for 45 minutes or until home: iOS sends none of its own while

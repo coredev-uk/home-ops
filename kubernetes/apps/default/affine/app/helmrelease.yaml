@@ -33,7 +33,7 @@ spec:
               # directory, so HOME moves them: ~/.affine/storage is the claim and
               # ~/.affine/config the secret (see persistence).
               HOME: /home/affine
-              AFFINE_SERVER_EXTERNAL_URL: https://affine.hera.ac
+              AFFINE_SERVER_EXTERNAL_URL: https://docs.hera.ac
               AFFINE_SERVER_PORT: &port 3010
               REDIS_SERVER_HOST: affine-valkey
             envFrom: &envFrom
@@ -117,7 +117,7 @@ spec:
             conditions: ["[STATUS] == 200"]
             path: /info
         hostnames:
-          - "{{ .Release.Name }}.hera.ac"
+          - docs.hera.ac
         parentRefs:
           - name: envoy-internal
             namespace: network
@@ -137,7 +137,7 @@ spec:
                 responseHeaderModifier:
                   set:
                     - name: Content-Security-Policy
-                      value: "connect-src 'self' wss://affine.hera.ac blob: data:"
+                      value: "connect-src 'self' wss://docs.hera.ac blob: data:"
     persistence:
       home:
         type: emptyDir

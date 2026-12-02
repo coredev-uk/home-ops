@@ -25,7 +25,6 @@ resources:
   - ./kometa/ks.yaml
   - ./maintainerr/ks.yaml
   - ./mealie/ks.yaml
-  - ./outline/ks.yaml
   - ./plex/ks.yaml
   - ./profilarr/ks.yaml
   - ./prowlarr/ks.yaml

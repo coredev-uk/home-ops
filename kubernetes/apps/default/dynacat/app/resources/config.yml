@@ -514,7 +514,7 @@ pages:
                     icon: sh:home-assistant
                   - title: Docs
                     url: https://docs.hera.ac
-                    icon: di:outline
+                    icon: di:affine
                   - title: Mealie
                     url: https://mealie.hera.ac
                     icon: di:mealie
@@ -741,7 +741,7 @@ pages:
             collapse-after: 5
             repositories:
               - Panonim/dynacat
-              - outline/outline
+              - toeverything/AFFiNE
               - pocket-id/pocket-id
               - mealie-recipes/mealie
               - we-promise/sure

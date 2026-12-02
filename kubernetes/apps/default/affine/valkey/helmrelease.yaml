@@ -23,7 +23,7 @@ spec:
             # AFFiNE uses this for its cache, locks, BullMQ queues and the
             # socket.io adapter; its cron jobs run in the server process, not
             # from Redis. Upstream's compose gives Redis no volume either, so
-            # persistence is turned off entirely, as for outline. `noeviction`
+            # persistence is turned off entirely. `noeviction`
             # is NOT optional: under an LRU policy Valkey would silently evict
             # queued BullMQ jobs instead of refusing writes.
             args:

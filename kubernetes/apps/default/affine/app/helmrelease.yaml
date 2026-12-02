@@ -112,10 +112,6 @@ spec:
             port: *port
     route:
       app:
-        annotations:
-          gatus.home-operations.com/endpoint: |-
-            conditions: ["[STATUS] == 200"]
-            path: /info
         hostnames:
           - docs.hera.ac
         parentRefs:

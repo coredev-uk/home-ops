@@ -55,7 +55,7 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 1216Mi
+                memory: 32Mi
               limits:
                 memory: 2Gi
         statefulset:

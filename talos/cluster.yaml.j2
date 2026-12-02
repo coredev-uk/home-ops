@@ -153,11 +153,30 @@ kind: KubeletConfig
 config:
   crashLoopBackOff:
     maxContainerRestartPeriod: 60s
+  # Evict at 500Mi free instead of the default 100Mi, which a filling node passes in seconds.
+  # Setting any signal drops the defaults for the rest, so the disk ones are repeated.
+  evictionHard:
+    imagefs.available: 15%
+    imagefs.inodesFree: 5%
+    memory.available: 500Mi
+    nodefs.available: 10%
+    nodefs.inodesFree: 5%
   imageMaximumGCAge: 168h
   maxParallelImagePulls: 3
   serializeImagePulls: false
   shutdownGracePeriod: 90s
   shutdownGracePeriodCriticalPods: 60s
+  # Memory kept from pods for what runs outside them: etcd, kubelet, containerd and Talos' own
+  # services held about 1.2 GiB that cannot be reclaimed (2026-12-02), against Talos' default
+  # reservation of 512Mi. When pods took all of hyperion-0's memory on 2026-11-30, etcd and
+  # kubelet failed their health checks for ten minutes. The pods' cgroup is capped at capacity
+  # minus this, so they are OOM-killed inside it first. cpu, ephemeral-storage and pid are
+  # Talos' defaults, repeated because the map replaces them.
+  systemReserved:
+    cpu: 50m
+    ephemeral-storage: 256Mi
+    memory: 2Gi
+    pid: "100"
 defaultRuntimeSeccompProfileEnabled: true
 image: ghcr.io/siderolabs/kubelet:v1.37.2
 ---

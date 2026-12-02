@@ -62,10 +62,14 @@ spec:
               privileged: true
             # Kata sizes the VM from the limits: evaluation plus two parallel builds of up to four
             # cores each (resources/nix.conf). The RuntimeClass adds 250m and 2304Mi on top.
+            # The memory request equals the limit: the VM keeps every page the guest has touched,
+            # so the pod ends up using all of it, and the scheduler has to book that much. With a
+            # 1Gi request it booked 3.3 GiB for a 16Gi VM that took 18 GiB, and hyperion-0 ran out
+            # of memory (2026-11-30). A runner that does not fit now waits Pending instead.
             resources:
               requests:
                 cpu: 100m
-                memory: 1Gi
+                memory: 8Gi
                 ephemeral-storage: 1Gi
               limits:
                 cpu: "4"

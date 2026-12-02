@@ -54,7 +54,7 @@ spec:
               capabilities: { drop: ["ALL"] }
             resources:
               requests:
-                memory: 1344Mi
+                memory: 224Mi
                 cpu: 100m
               limits:
                 memory: 8Gi

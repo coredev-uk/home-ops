@@ -26,7 +26,7 @@ spec:
             # Clarence's privatePins proposes newer builds.
             image:
               repository: ghcr.io/coredev-uk/cupboard
-              tag: 9d9e451c9ac5ca899a42f38fe133328dd1c3ce88@sha256:5c0a892c8af49fde1ee77ad7e269c12c7f4dd11071d8a1289519fcb58fee9658
+              tag: 12207782214dfc2fe99e23670941b9af5fb0d3c1@sha256:1df72867068b49ace043a9a89ade8b8f4e7757b52eb1616ef2060adeecf157f6
             env:
               TZ: Europe/London
               PORT: &port 8080

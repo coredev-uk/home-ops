@@ -77,6 +77,11 @@
       "paths": ["kubernetes/apps/**/grafanadashboard.yaml"],
       "eligible": true,
       "notesOptional": true
+    },
+    {
+      "packages": ["ghcr.io/home-operations/plex"],
+      "updateTypes": ["minor", "patch"],
+      "notesOptional": true
     }
   ],
   "lockfiles": ["flake.lock"],

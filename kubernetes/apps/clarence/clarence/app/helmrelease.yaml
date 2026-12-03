@@ -34,7 +34,7 @@ spec:
             # Built from coredev-uk/clarence main; the tag is the commit SHA, pinned here by hand.
             image: &image
               repository: ghcr.io/coredev-uk/clarence
-              tag: d5ce57a3056a8a723d0c698c31e5160f3d102ed8@sha256:d8745c718f4df22f3b43a5fff1131725aaa48eaa752332aedb3aad808b039e0c
+              tag: 0f1b1baa5682e5a06b0d6ad45074f388ded09186@sha256:e6a1e1aa1eb0e28719f156c381323b001cea9e30ebd4aab7224f796424df2a9e
             args:
               - -policy=/etc/clarence/config/policy.json
               - -secrets=/etc/clarence/secret

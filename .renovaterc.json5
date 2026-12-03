@@ -73,6 +73,18 @@
       extractVersionTemplate: "^v(?<version>.+)$",
     },
   ],
+  customDatasources: {
+    // Grafana installs plugins from its catalog, which can trail the plugin's GitHub release:
+    // victorialogs-datasource 0.35.0 was on GitHub but not in the catalog, and Grafana
+    // crash-looped on "version not found" (#1583). Propose only what the catalog serves.
+    "grafana-plugins": {
+      defaultRegistryUrlTemplate: "https://grafana.com/api/plugins/{{packageName}}/versions",
+      format: "json",
+      transformTemplates: [
+        '{"sourceUrl": items[0].url, "releases": items.{"version": version, "releaseTimestamp": createdAt}}',
+      ],
+    },
+  },
   // Bumps flake.lock (nixpkgs) for the dev shell's tools
   nix: {
     enabled: true,

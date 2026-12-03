@@ -48,7 +48,7 @@ spec:
       dashboards: grafana
   plugins:
     - name: victoriametrics-logs-datasource
-      # renovate: datasource=github-releases depName=VictoriaMetrics/victorialogs-datasource
+      # renovate: datasource=custom.grafana-plugins depName=victoriametrics-logs-datasource
       version: 0.34.0
   datasource:
     type: victoriametrics-logs-datasource

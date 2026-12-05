@@ -55,13 +55,6 @@ sure-bank-sync *args:
     kubectl -n default attach -it -c app "${pod}" || kubectl -n default logs "${pod}"
     echo "Logs: kubectl -n default logs job/${job}"
 
-[arg('env', pattern='t3-hyperion-[0-9]+')]
-[doc('Mint a one-time T3 Code pairing code and link')]
-t3-pair env='t3-hyperion-0' ttl='1h':
-    kubectl -n t3 exec sts/{{ env }} -- t3 auth pairing create --log-level warn --json \
-        --ttl "{{ ttl }}" --label "just kube t3-pair" --base-url "https://{{ env }}.hera.ac" \
-        | jq -r '"Code:    \(.credential)", "Link:    \(.pairUrl)", "Expires: \(.expiresAt)"'
-
 [doc('View a secret')]
 view-secret ns secret:
     kubectl view-secret -n {{ ns }} {{ secret }}

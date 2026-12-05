@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "T3 Code (kubernetes/apps/t3): the environment servers (t3-<node>, one per node), their state and work volumes, their backups, and their traffic through envoy-t3. T3 exports no Prometheus metrics, so everything here comes from the kubelet, kube-state-metrics, Envoy and kopiur.",
+  "description": "Paseo (kubernetes/apps/paseo): the environment daemons (paseo-<node>, one per node), their state and work volumes, their backups, and their traffic through envoy-paseo. Paseo exports no Prometheus metrics, so everything here comes from the kubelet, kube-state-metrics, Envoy and kopiur.",
   "editable": false,
   "graphTooltip": 1,
   "panels": [
@@ -36,7 +36,7 @@
       "id": 2,
       "type": "stat",
       "title": "Ready",
-      "description": "Whether every selected environment's container passes its readiness probe (GET /.well-known/t3/environment). Zero when one is down or its pod does not exist.",
+      "description": "Whether every selected environment's container passes its readiness probe (GET /api/health). Zero when one is down or its pod does not exist.",
       "datasource": {
         "type": "prometheus",
         "uid": "${promDatasource}"
@@ -54,7 +54,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "min(kube_pod_container_status_ready{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\"}) or vector(0)",
+          "expr": "min(kube_pod_container_status_ready{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\"}) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -129,7 +129,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max(sum by (pod) (container_memory_working_set_bytes{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\"}) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\", resource=\"memory\"}))",
+          "expr": "max(sum by (pod) (container_memory_working_set_bytes{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\"}) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\", resource=\"memory\"}))",
           "instant": true,
           "range": false
         }
@@ -176,7 +176,7 @@
       "id": 4,
       "type": "stat",
       "title": "State volume",
-      "description": "Fullest state volume (T3's database and settings, and the home directory with the agent's sessions and credentials).",
+      "description": "Fullest state volume (Paseo's database and settings, and the home directory with the agent's sessions and credentials).",
       "datasource": {
         "type": "prometheus",
         "uid": "${promDatasource}"
@@ -194,7 +194,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max(kubelet_volume_stats_used_bytes{namespace=\"t3\", persistentvolumeclaim=~\"config-($environment)-0\"} / kubelet_volume_stats_capacity_bytes{namespace=\"t3\", persistentvolumeclaim=~\"config-($environment)-0\"})",
+          "expr": "max(kubelet_volume_stats_used_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"config-($environment)-0\"} / kubelet_volume_stats_capacity_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"config-($environment)-0\"})",
           "instant": true,
           "range": false
         }
@@ -259,7 +259,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\"}[$__range])) or vector(0)",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\"}[$__range])) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -320,7 +320,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "time() - min(kopiur_policy_last_backup_success_timestamp_seconds{namespace=\"t3\", policy=~\"($environment)\"})",
+          "expr": "time() - min(kopiur_policy_last_backup_success_timestamp_seconds{namespace=\"paseo\", policy=~\"($environment)\"})",
           "instant": true,
           "range": false
         }
@@ -385,7 +385,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum(increase(kopiur_snapshots_completed_total{namespace=\"t3\", policy=~\"($environment)\", result=\"failed\"}[$__range])) or vector(0)",
+          "expr": "sum(increase(kopiur_snapshots_completed_total{namespace=\"paseo\", policy=~\"($environment)\", result=\"failed\"}[$__range])) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -446,7 +446,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\"}[$__rate_interval]))",
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\"}[$__rate_interval]))",
           "legendFormat": "{{pod}} used"
         },
         {
@@ -455,7 +455,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (pod) (kube_pod_container_resource_requests{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\", resource=\"cpu\"})",
+          "expr": "sum by (pod) (kube_pod_container_resource_requests{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\", resource=\"cpu\"})",
           "legendFormat": "{{pod}} request"
         }
       ],
@@ -548,7 +548,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\"})",
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\"})",
           "legendFormat": "{{pod}} working set"
         },
         {
@@ -557,7 +557,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (pod) (kube_pod_container_resource_limits{namespace=\"t3\", pod=~\"($environment)-.*\", container=\"app\", resource=\"memory\"})",
+          "expr": "sum by (pod) (kube_pod_container_resource_limits{namespace=\"paseo\", pod=~\"($environment)-.*\", container=\"app\", resource=\"memory\"})",
           "legendFormat": "{{pod}} limit"
         }
       ],
@@ -650,7 +650,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"t3\", persistentvolumeclaim=~\"config-($environment)-0\"})",
+          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"config-($environment)-0\"})",
           "legendFormat": "{{persistentvolumeclaim}} used"
         },
         {
@@ -659,7 +659,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (policy) (kopiur_policy_last_backup_size_bytes{namespace=\"t3\", policy=~\"($environment)\"})",
+          "expr": "max by (policy) (kopiur_policy_last_backup_size_bytes{namespace=\"paseo\", policy=~\"($environment)\"})",
           "legendFormat": "{{policy}} last backup"
         },
         {
@@ -668,7 +668,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace=\"t3\", persistentvolumeclaim=~\"config-($environment)-0\"})",
+          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"config-($environment)-0\"})",
           "legendFormat": "{{persistentvolumeclaim}} capacity"
         }
       ],
@@ -774,7 +774,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"t3\", persistentvolumeclaim=~\"($environment)-work\"})",
+          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"($environment)-work\"})",
           "legendFormat": "{{persistentvolumeclaim}} used"
         },
         {
@@ -783,7 +783,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace=\"t3\", persistentvolumeclaim=~\"($environment)-work\"})",
+          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"($environment)-work\"})",
           "legendFormat": "{{persistentvolumeclaim}} capacity"
         }
       ],
@@ -876,7 +876,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "count by (node, pod) (kube_pod_info{namespace=\"t3\", pod=~\"($environment)-.*\", node!=\"\"})",
+          "expr": "count by (node, pod) (kube_pod_info{namespace=\"paseo\", pod=~\"($environment)-.*\", node!=\"\"})",
           "legendFormat": "{{pod}} on {{node}}"
         }
       ],
@@ -935,7 +935,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"t3\", persistentvolumeclaim=~\"($environment)-nix\"})",
+          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"($environment)-nix\"})",
           "legendFormat": "{{persistentvolumeclaim}} used"
         },
         {
@@ -944,7 +944,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace=\"t3\", persistentvolumeclaim=~\"($environment)-nix\"})",
+          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace=\"paseo\", persistentvolumeclaim=~\"($environment)-nix\"})",
           "legendFormat": "{{persistentvolumeclaim}} capacity"
         }
       ],
@@ -1037,7 +1037,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (pod) (rate(container_network_receive_bytes_total{namespace=\"t3\", pod=~\"($environment)-.*\", interface=\"eth0\"}[$__rate_interval]))",
+          "expr": "sum by (pod) (rate(container_network_receive_bytes_total{namespace=\"paseo\", pod=~\"($environment)-.*\", interface=\"eth0\"}[$__rate_interval]))",
           "legendFormat": "{{pod}}"
         }
       ],
@@ -1096,7 +1096,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (pod) (rate(container_network_transmit_bytes_total{namespace=\"t3\", pod=~\"($environment)-.*\", interface=\"eth0\"}[$__rate_interval]))",
+          "expr": "sum by (pod) (rate(container_network_transmit_bytes_total{namespace=\"paseo\", pod=~\"($environment)-.*\", interface=\"eth0\"}[$__rate_interval]))",
           "legendFormat": "{{pod}}"
         }
       ],
@@ -1136,7 +1136,7 @@
     {
       "id": 17,
       "type": "row",
-      "title": "Traffic (envoy-t3)",
+      "title": "Traffic (envoy-paseo)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1150,7 +1150,7 @@
       "id": 18,
       "type": "timeseries",
       "title": "Requests",
-      "description": "Requests envoy-t3 forwards to each environment.",
+      "description": "Requests envoy-paseo forwards to each environment.",
       "datasource": {
         "type": "prometheus",
         "uid": "${promDatasource}"
@@ -1168,7 +1168,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"httproute/t3/($environment)/rule/0\"}[$__rate_interval]))",
+          "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"httproute/paseo/($environment)/rule/0\"}[$__rate_interval]))",
           "legendFormat": "{{envoy_cluster_name}}"
         }
       ],
@@ -1227,7 +1227,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (envoy_response_code_class) (rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"httproute/t3/($environment)/rule/0\"}[$__rate_interval]))",
+          "expr": "sum by (envoy_response_code_class) (rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"httproute/paseo/($environment)/rule/0\"}[$__rate_interval]))",
           "legendFormat": "{{envoy_response_code_class}}xx"
         }
       ],
@@ -1362,7 +1362,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"httproute/t3/($environment)/rule/0\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"httproute/paseo/($environment)/rule/0\"}[$__rate_interval])))",
           "legendFormat": "p50"
         },
         {
@@ -1371,7 +1371,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"httproute/t3/($environment)/rule/0\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"httproute/paseo/($environment)/rule/0\"}[$__rate_interval])))",
           "legendFormat": "p95"
         },
         {
@@ -1380,7 +1380,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"httproute/t3/($environment)/rule/0\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"httproute/paseo/($environment)/rule/0\"}[$__rate_interval])))",
           "legendFormat": "p99"
         }
       ],
@@ -1421,7 +1421,7 @@
       "id": 21,
       "type": "timeseries",
       "title": "Open connections",
-      "description": "Connections envoy-t3 holds open to each environment. Every open client keeps a WebSocket.",
+      "description": "Connections envoy-paseo holds open to each environment. Every open client keeps a WebSocket.",
       "datasource": {
         "type": "prometheus",
         "uid": "${promDatasource}"
@@ -1439,7 +1439,7 @@
             "type": "prometheus",
             "uid": "${promDatasource}"
           },
-          "expr": "sum by (envoy_cluster_name) (envoy_cluster_upstream_cx_active{envoy_cluster_name=~\"httproute/t3/($environment)/rule/0\"})",
+          "expr": "sum by (envoy_cluster_name) (envoy_cluster_upstream_cx_active{envoy_cluster_name=~\"httproute/paseo/($environment)/rule/0\"})",
           "legendFormat": "{{envoy_cluster_name}}"
         }
       ],
@@ -1479,7 +1479,7 @@
   ],
   "refresh": "1m",
   "schemaVersion": 40,
-  "tags": ["t3"],
+  "tags": ["paseo"],
   "templating": {
     "list": [
       {
@@ -1497,10 +1497,10 @@
         "name": "environment",
         "label": "Environment",
         "type": "custom",
-        "query": "t3-hyperion-0,t3-hyperion-2",
+        "query": "paseo-hyperion-0,paseo-hyperion-2",
         "multi": true,
         "includeAll": true,
-        "allValue": "t3-hyperion-0|t3-hyperion-2",
+        "allValue": "paseo-hyperion-0|paseo-hyperion-2",
         "current": {
           "text": "All",
           "value": "$__all"
@@ -1513,13 +1513,13 @@
           },
           {
             "selected": false,
-            "text": "t3-hyperion-0",
-            "value": "t3-hyperion-0"
+            "text": "paseo-hyperion-0",
+            "value": "paseo-hyperion-0"
           },
           {
             "selected": false,
-            "text": "t3-hyperion-2",
-            "value": "t3-hyperion-2"
+            "text": "paseo-hyperion-2",
+            "value": "paseo-hyperion-2"
           }
         ]
       }
@@ -1530,6 +1530,6 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "T3 Code",
-  "uid": "t3"
+  "title": "Paseo",
+  "uid": "paseo"
 }

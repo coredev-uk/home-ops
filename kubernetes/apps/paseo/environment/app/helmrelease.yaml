@@ -1,11 +1,10 @@
 ---
-# One T3 Code environment (github.com/pingdotgg/t3code). The server, its agents (omp over ACP,
-# Claude Code for titles, commit messages and PR text), terminals, git and the headless browser
-# are all children of this one process, and one server owns its home exclusively: one replica,
-# stopped before its successor starts (a StatefulSet), and more capacity means another
-# environment (environment/ks.yaml), not more replicas. The image is built from containers/t3; its
-# managed policy (providers, updates,
-# telemetry) is the t3-policy ConfigMap (shared/app/resources/policy.json).
+# One Paseo environment (github.com/getpaseo/paseo): the daemon, its agents (omp, which also
+# writes titles, branch names, commit messages and PR text), terminals and git are all children of
+# this one process, and one daemon owns its home exclusively: one replica, stopped before its
+# successor starts (a StatefulSet), and more capacity means another environment
+# (environment/ks.yaml), not more replicas. The image is built from containers/paseo, which also
+# carries the settings the daemon is managed with (containers/paseo/config.json).
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -21,8 +20,8 @@ spec:
   interval: 1h
   values:
     controllers:
-      # T3 takes an exclusive lock on its home (a second server exits), so the old pod must be
-      # gone before the new one starts, which a StatefulSet does.
+      # Two daemons on one home would corrupt its database, so the old pod must be gone before the
+      # new one starts, which a StatefulSet does.
       ${APP}:
         type: statefulset
         annotations:
@@ -30,15 +29,15 @@ spec:
         pod:
           # Nothing here talks to the Kubernetes API, and an agent with the token could.
           automountServiceAccountToken: false
-        # Fills the Nix volume from this image's store before the server starts
-        # (containers/t3/nix-seed.sh): seconds when the volume already holds it, about ten on a
+        # Fills the Nix volume from this image's store before the daemon starts
+        # (containers/paseo/nix-seed.sh): seconds when the volume already holds it, about ten on a
         # new volume or after an image bump.
         initContainers:
           nix-seed:
             image:
-              repository: ghcr.io/coredev-uk/t3
-              tag: 338117807812827dce96a49c772d7ca50b700978@sha256:84c4e107ec58b72914605de865462c513a5bfff5781e27cbb8e371a2be2d80cc
-            command: ["t3-nix-seed"]
+              repository: ghcr.io/coredev-uk/paseo
+              tag: d9b4e6648b4e2d52007bcd9fd64194864ec28f98@sha256:46956704929d9bb8affcfb7b426563b9a949cb81df18234b95516c4e2a5b47df
+            command: ["paseo-nix-seed"]
             env:
               SEED_ROOT: /mnt/seed
             securityContext:
@@ -54,24 +53,35 @@ spec:
         containers:
           app:
             image:
-              # Built from containers/t3 by .github/workflows/t3.yaml and tagged with the commit
-              # SHA; Clarence proposes each new main build (its privatePins job), in both places.
-              repository: ghcr.io/coredev-uk/t3
-              tag: 338117807812827dce96a49c772d7ca50b700978@sha256:84c4e107ec58b72914605de865462c513a5bfff5781e27cbb8e371a2be2d80cc
+              # Built from containers/paseo by .github/workflows/paseo.yaml and tagged with the
+              # commit SHA; Clarence proposes each new main build (its privatePins job), in both
+              # places.
+              repository: ghcr.io/coredev-uk/paseo
+              tag: d9b4e6648b4e2d52007bcd9fd64194864ec28f98@sha256:46956704929d9bb8affcfb7b426563b9a949cb81df18234b95516c4e2a5b47df
             env:
               HOME: /data/home
-              T3CODE_HOME: /data/t3
-              T3CODE_HOST: 0.0.0.0
-              T3CODE_PORT: "3773"
-              T3CODE_TELEMETRY_ENABLED: "false"
-              # One environment per pod, reached through the Service: nothing to discover.
-              T3CODE_PORT_DISCOVERY: "0"
-              # Chromium's sandbox needs user namespaces, which the pod does not have; the pod
-              # is the boundary.
-              T3CODE_SERVER_BROWSER_SANDBOX: "0"
+              PASEO_HOME: /data/paseo
+              PASEO_LISTEN: 0.0.0.0:6767
+              # Clients connect through envoy-paseo by this name only; the daemon rejects any other
+              # Host header (IPs and localhost stay allowed for the probes).
+              PASEO_HOSTNAMES: ${APP}.hera.ac
+              # envoy-paseo's pods, so the daemon sees the client's address and scheme.
+              PASEO_TRUSTED_PROXIES: 10.42.0.0/16
+              # No outbound relay: clients reach the daemon over the LAN or the tailnet
+              # (docs/paseo.md), never through a third-party server.
+              PASEO_RELAY_ENABLED: "false"
+              PASEO_WEB_UI_ENABLED: "true"
+              PASEO_LOG_CONSOLE_FORMAT: json
+              # $PASEO_HOME/daemon.log is on the backed-up state volume: warnings and errors only,
+              # which include failed title and commit-message generation. Everything else goes to
+              # the console and the cluster's log store.
+              PASEO_LOG_FILE_LEVEL: warn
+              # The local dictation models (about 600 MB, fetched on first start) live on the work
+              # volume: kept across restarts, not backed up.
+              PASEO_LOCAL_MODELS_DIR: /work/paseo-models
               PI_CODING_AGENT_DIR: /data/home/.omp/agent
               TZ: Europe/London
-              # Half the 6-core nodes: cargo's default (every core) starves the other threads.
+              # Half the 6-core nodes: cargo's default (every core) starves the other agents.
               CARGO_BUILD_JOBS: "3"
               # bot-cliffe's identity for every commit. Git reads these ahead of any file the
               # agent could edit. Worktrees come and go under paths git has not seen, so trust
@@ -85,16 +95,16 @@ spec:
               GIT_CONFIG_VALUE_2: "*"
             envFrom:
               - secretRef:
-                  name: t3-secret
+                  name: paseo-secret
             probes:
-              # The environment descriptor is public; T3 has no health endpoint.
+              # /api/health is the one endpoint the password does not guard.
               liveness:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
-                    path: /.well-known/t3/environment
-                    port: &port 3773
+                    path: /api/health
+                    port: &port 6767
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 5
@@ -103,21 +113,19 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /.well-known/t3/environment
+                    path: /api/health
                     port: *port
                   periodSeconds: 10
                   timeoutSeconds: 3
-              # Migrations run before the server listens and grow with the database: up to 10
-              # minutes.
               startup:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
-                    path: /.well-known/t3/environment
+                    path: /api/health
                     port: *port
                   periodSeconds: 5
-                  failureThreshold: 120
+                  failureThreshold: 60
             securityContext:
               allowPrivilegeEscalation: false
               # The Nix store is on its own volume now, but the agents and the tools they run have
@@ -130,19 +138,20 @@ spec:
                 memory: 4Gi
                 # The emptyDir caches and /tmp; the Nix store is on its volume.
                 ephemeral-storage: 5Gi
-              # Inside what a node can give: hyperion-0 (32 GB) has about 16 GB free with t3 at its
-              # usual 0.4-2.4 GB, and heavy work peaked at 6.75 GB over 12 days. A higher limit is
-              # never reached: a runaway process (script fed /dev/zero, 2026-11-24) starved the node
-              # for an hour instead, and the Talos OOM handler leaves pods with a limit alone. The
-              # kernel kills the whole container at the limit (memory.oom.group); t3-memguard
-              # (containers/t3/memguard.sh) kills the biggest process before that.
+              # Inside what a node can give: hyperion-0 (32 GB) had about 16 GB free with T3, the
+              # previous server, at its usual 0.4-2.4 GB, and heavy work peaked at 6.75 GB over 12
+              # days. A higher limit is never reached: a runaway process (script fed /dev/zero,
+              # 2026-11-24) starved the node for an hour instead, and the Talos OOM handler leaves
+              # pods with a limit alone. The kernel kills the whole container at the limit
+              # (memory.oom.group); paseo-memguard (containers/paseo/memguard.sh) kills the biggest
+              # process before that.
               limits:
                 memory: 10Gi
                 ephemeral-storage: 30Gi
         statefulset:
           podManagementPolicy: Parallel
           volumeClaimTemplates:
-            # T3's home and the agent's home (HOME): backed up by kopiur.
+            # Paseo's home (PASEO_HOME) and the agent's home (HOME): backed up by kopiur.
             - name: config
               accessMode: ReadWriteOnce
               size: 20Gi
@@ -154,15 +163,15 @@ spec:
               globalMounts:
                 - path: /data
     defaultPodOptions:
-      # T3 labels the environment with the host name, which clients show: the release name
-      # instead of the pod's generated one, so it stays the same across restarts.
+      # The release name instead of the pod's generated one, so the host name agents and
+      # terminals see stays the same across restarts.
       hostname: ${APP}
       labels:
         # Selects the environments in the network policy (shared/app/networkpolicy.yaml), the
         # anti-affinity below and the descheduler's exclusion.
-        app.kubernetes.io/part-of: t3
+        app.kubernetes.io/part-of: paseo
       imagePullSecrets:
-        - name: t3-pull
+        - name: paseo-pull
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -178,7 +187,7 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - labelSelector:
                 matchLabels:
-                  app.kubernetes.io/part-of: t3
+                  app.kubernetes.io/part-of: paseo
               topologyKey: kubernetes.io/hostname
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -195,28 +204,31 @@ spec:
         ports:
           http:
             port: *port
-    # envoy-t3 is LAN only and has no OIDC: T3's own pairing and session auth stand in, so the
-    # mobile and desktop apps can connect. The routes inherit envoy-t3's Gatus template, a guarded
-    # DNS probe that fails if the names ever resolve publicly; availability is the T3EnvironmentDown
-    # alert's job (shared/app/prometheusrule.yaml). An HTTP condition here would replace that probe.
+    # envoy-paseo is reachable from the LAN and the tailnet (the Talos nodes are Headscale subnet
+    # routers for 192.168.110.0/24) and has no OIDC: the daemon's password stands in, so the
+    # mobile and desktop apps can connect. The routes inherit envoy-paseo's Gatus template, a
+    # guarded DNS probe that fails if the names ever resolve publicly; availability is the
+    # PaseoEnvironmentDown alert's job (shared/app/prometheusrule.yaml). An HTTP condition here
+    # would replace that probe.
     route:
       app:
         forceRename: ${APP}
         hostnames:
           - ${APP}.hera.ac
         parentRefs:
-          - name: envoy-t3
+          - name: envoy-paseo
             namespace: network
     persistence:
-      # Clones and worktrees, on a volume of their own that is not backed up (pvc-work.yaml). It
-      # is mounted beside /data, not inside it: the runtime would create nested mount points such as
-      # /data/t3/worktrees as root, leaving /data/t3 unwritable for UID 1000. The entrypoint links
-      # T3's worktrees and projects directories here instead (containers/t3/entrypoint.sh).
+      # Clones, worktrees and the dictation models, on a volume of their own that is not backed up
+      # (pvc-work.yaml). It is mounted beside /data, not inside it: the runtime would create nested
+      # mount points inside /data as root, leaving them unwritable for UID 1000. Paseo's managed
+      # config puts worktrees here, and the entrypoint links ~/projects here for clones
+      # (containers/paseo/entrypoint.sh).
       work:
         existingClaim: ${APP}-work
         globalMounts:
           - path: /work
-      # The Nix store (pvc-nix.yaml): /nix for the server, and /mnt/seed/nix (SEED_ROOT) for the
+      # The Nix store (pvc-nix.yaml): /nix for the daemon, and /mnt/seed/nix (SEED_ROOT) for the
       # init container, which still sees the image's own /nix to copy from.
       nix:
         existingClaim: ${APP}-nix
@@ -228,8 +240,7 @@ spec:
               - path: /nix
       tmp:
         type: emptyDir
-      # Package-manager and build caches, and T3's own caches and on-demand tools (linked from
-      # T3CODE_HOME by the entrypoint), go with the pod and stay out of the backups.
+      # Package-manager and build caches go with the pod and stay out of the backups.
       cache:
         type: emptyDir
         sizeLimit: 20Gi
@@ -242,11 +253,3 @@ spec:
         sizeLimit: 1Gi
         globalMounts:
           - path: /dev/shm
-      # T3's managed policy (shared/app), read-only and root-owned so no thread can change
-      # what its server enforces.
-      policy:
-        type: configMap
-        name: t3-policy
-        globalMounts:
-          - path: /etc/t3code
-            readOnly: true

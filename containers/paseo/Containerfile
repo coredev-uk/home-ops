@@ -25,7 +25,7 @@ ARG NIXPKGS_REV=2074cc672349f14240fb7ea90d509e0b643e9dd4
 # omp's download against the SHA-256 sums its release publishes; npm checks Paseo's packages
 # against the registry's integrity hashes.
 ARG PASEO_VERSION=0.19.2
-ARG OMP_VERSION=19.4.0
+ARG OMP_VERSION=19.4.4
 
 # The design skills, each a tag and its commit (the build fetches the commit; Renovate moves both:
 # .renovaterc.json5). impeccable's engine binary is the release its VERSION names, checked

@@ -12,40 +12,32 @@
   rebaseWhen: "conflicted",
   customManagers: [
     {
-      // The versions the T3 image (containers/t3/Containerfile) installs from release assets.
-      // The build checks each download against the sums its release publishes, so Renovate only
-      // bumps the version.
+      // The Paseo image (containers/paseo/Containerfile) installs Paseo from npm, which checks
+      // the packages' integrity hashes, so Renovate only bumps the version.
       customType: "regex",
-      description: "T3 Code in the T3 image",
-      managerFilePatterns: ["/^containers/t3/Containerfile$/"],
-      matchStrings: ["ARG T3_VERSION=(?<currentValue>\\S+)"],
-      depNameTemplate: "pingdotgg/t3code",
-      datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^v(?<version>.+)$",
+      description: "Paseo in the Paseo image",
+      managerFilePatterns: ["/^containers/paseo/Containerfile$/"],
+      matchStrings: ["ARG PASEO_VERSION=(?<currentValue>\\S+)"],
+      depNameTemplate: "@getpaseo/cli",
+      datasourceTemplate: "npm",
     },
     {
+      // omp from its release assets: the build checks the download against the sums its release
+      // publishes, so Renovate only bumps the version.
       customType: "regex",
-      description: "oh-my-pi (omp) in the T3 image",
-      managerFilePatterns: ["/^containers/t3/Containerfile$/"],
+      description: "oh-my-pi (omp) in the Paseo image",
+      managerFilePatterns: ["/^containers/paseo/Containerfile$/"],
       matchStrings: ["ARG OMP_VERSION=(?<currentValue>\\S+)"],
       depNameTemplate: "can1357/oh-my-pi",
       datasourceTemplate: "github-releases",
       extractVersionTemplate: "^v(?<version>.+)$",
     },
     {
-      customType: "regex",
-      description: "Claude Code in the T3 image",
-      managerFilePatterns: ["/^containers/t3/Containerfile$/"],
-      matchStrings: ["ARG CLAUDE_CODE_VERSION=(?<currentValue>\\S+)"],
-      depNameTemplate: "@anthropic-ai/claude-code",
-      datasourceTemplate: "npm",
-    },
-    {
-      // The design skills baked into the T3 image: a tag and the commit the build
+      // The design skills baked into the Paseo image: a tag and the commit the build
       // fetches, moved together. impeccable tags its skill releases skill-vX.Y.Z.
       customType: "regex",
-      description: "impeccable skill in the T3 image",
-      managerFilePatterns: ["/^containers/t3/Containerfile$/"],
+      description: "impeccable skill in the Paseo image",
+      managerFilePatterns: ["/^containers/paseo/Containerfile$/"],
       matchStrings: [
         "ARG IMPECCABLE_REF=(?<currentValue>skill-v[^@\\s]+)@(?<currentDigest>[0-9a-f]{40})",
       ],
@@ -55,13 +47,25 @@
     },
     {
       customType: "regex",
-      description: "taste-skill in the T3 image",
-      managerFilePatterns: ["/^containers/t3/Containerfile$/"],
+      description: "taste-skill in the Paseo image",
+      managerFilePatterns: ["/^containers/paseo/Containerfile$/"],
       matchStrings: [
         "ARG TASTE_SKILL_REF=(?<currentValue>v[^@\\s]+)@(?<currentDigest>[0-9a-f]{40})",
       ],
       depNameTemplate: "Leonxlnx/taste-skill",
       datasourceTemplate: "github-tags",
+    },
+    {
+      // Each plugin's ARG has a `# paseo-plugin: <owner>/<slug>` comment above it naming its
+      // registry entry.
+      customType: "regex",
+      description: "Paseo plugins in the Paseo image",
+      managerFilePatterns: ["/^containers/paseo/Containerfile$/"],
+      matchStrings: [
+        "# paseo-plugin: (?<depName>\\S+)\\nARG PASEO_PLUGIN_\\w+_VERSION=(?<currentValue>\\S+)",
+      ],
+      datasourceTemplate: "custom.paseo-plugins",
+      versioningTemplate: "semver",
     },
     {
       customType: "regex",
@@ -82,6 +86,15 @@
       format: "json",
       transformTemplates: [
         '{"sourceUrl": items[0].url, "releases": items.{"version": version, "releaseTimestamp": createdAt}}',
+      ],
+    },
+    // A plugin's npm package can publish versions the Paseo plugin registry has not accepted yet.
+    // Propose only the version the registry lists for the entry.
+    "paseo-plugins": {
+      defaultRegistryUrlTemplate: "https://plugins.paseo.sh/plugins/{{packageName}}.json",
+      format: "json",
+      transformTemplates: [
+        '{"sourceUrl": repository.url, "homepage": "https://paseo.sh/plugins/" & id, "releases": [{"version": artifact.version, "releaseTimestamp": reviewedAt}]}',
       ],
     },
   },

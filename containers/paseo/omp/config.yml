@@ -1,5 +1,5 @@
-# omp's defaults for every T3 environment, loaded as an overlay through PI_CONFIG_FILES
-# (containers/t3/Containerfile) so they follow the image instead of living in the state volume's
+# omp's defaults for every Paseo environment, loaded as an overlay through PI_CONFIG_FILES
+# (containers/paseo/Containerfile) so they follow the image instead of living in the state volume's
 # own config.yml, which omp and the user may still write to.
 modelRoles:
   default: anthropic/claude-opus-5-5

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The gh on PATH ahead of the Nix profile's (Containerfile). T3 takes GitHub credentials from a
-# logged-in gh, and a bot-cliffe installation token lasts an hour, so this wrapper asks
-# git-credential-cliffe for a current one on every call instead of leaving a stale login behind:
+# The gh on PATH ahead of the Nix profile's (Containerfile). Paseo searches, clones and opens pull
+# requests on GitHub through gh, and a bot-cliffe installation token lasts an hour, so this wrapper
+# asks git-credential-cliffe for a current one on every call instead of leaving a stale login behind:
 # `gh auth token` answers with it, and everything else runs the real gh with GH_TOKEN set.
 set -euo pipefail
 

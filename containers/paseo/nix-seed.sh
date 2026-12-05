@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Seeds an environment's Nix volume from the image, as the pod's init container
-# (kubernetes/apps/t3/environment/app/helmrelease.yaml): the volume is mounted at $SEED_ROOT/nix
+# (kubernetes/apps/paseo/environment/app/helmrelease.yaml): the volume is mounted at $SEED_ROOT/nix
 # here and at /nix in the server container, so the store outlives restarts and image bumps and a
 # devenv shell is built once, not on every start.
 #

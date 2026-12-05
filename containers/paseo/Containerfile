@@ -1,15 +1,15 @@
-# The image every T3 Code environment runs (kubernetes/apps/t3/environment/app/helmrelease.yaml),
-# published by .github/workflows/t3.yaml as ghcr.io/coredev-uk/t3:<commit>.
+# The image every Paseo environment runs (kubernetes/apps/paseo/environment/app/helmrelease.yaml),
+# published by .github/workflows/paseo.yaml as ghcr.io/coredev-uk/paseo:<commit>.
 #
-# T3 Code's server (`t3 serve`) runs the agents, terminals, git and the headless browser as its own
-# children, so this image is the whole workstation: T3, oh-my-pi (omp, which T3 starts as a Local
-# ACP agent) and Claude Code (T3's text-generation provider, for titles, commit messages and PR
-# text), plus single-user Nix and devenv. The repositories in ~/code bring their toolchains through
-# flake.nix or devenv.nix (sona-go: GTK, GStreamer, sway for MyGo's headless tests), so one image
-# serves them all and a repository's pins decide its tools. The baseline tools a repository without
-# either would expect (Node, pnpm, Go, Rust, gh) come from the same Nix profile as devenv. It also
-# carries what oh-my-pi has on the operator's desktop and a thread would otherwise lack: a session
-# D-Bus, headless Chromium and the design skills (impeccable, taste-skill).
+# The Paseo daemon runs the agents, terminals and git as its own children, so this image is the
+# whole workstation: Paseo, oh-my-pi (omp, Paseo's only enabled provider, which also writes its
+# titles, branch names, commit messages and PR text), plus single-user Nix and devenv. The
+# repositories in ~/code bring their toolchains through flake.nix or devenv.nix (sona-go: GTK,
+# GStreamer, sway for MyGo's headless tests), so one image serves them all and a repository's pins
+# decide its tools. The baseline tools a repository without either would expect (Node, pnpm, Go,
+# Rust, gh) come from the same Nix profile as devenv; Node also runs Paseo. It also carries what
+# oh-my-pi has on the operator's desktop and a thread would otherwise lack: a session D-Bus,
+# headless Chromium and the design skills (impeccable, taste-skill).
 FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 LABEL org.opencontainers.image.source="https://github.com/coredev-uk/home-ops"
@@ -21,11 +21,11 @@ ARG NIX_VERSION=2.34.9
 ARG NIX_INSTALL_SHA256=a03ce2e9eaf4ea1560260b9a93e311dbaf589d28fb5c9318f8d9e768ee6339d8
 ARG NIXPKGS_REV=2074cc672349f14240fb7ea90d509e0b643e9dd4
 
-# T3 Code, oh-my-pi and Claude Code: release versions that Renovate moves (.renovaterc.json5).
-# The build checks T3's and omp's downloads against the SHA-256 sums their releases publish.
-ARG T3_VERSION=0.1.13
+# Paseo and oh-my-pi: release versions that Renovate moves (.renovaterc.json5). The build checks
+# omp's download against the SHA-256 sums its release publishes; npm checks Paseo's packages
+# against the registry's integrity hashes.
+ARG PASEO_VERSION=0.19.2
 ARG OMP_VERSION=19.4.0
-ARG CLAUDE_CODE_VERSION=2.1.334
 
 # The design skills, each a tag and its commit (the build fetches the commit; Renovate moves both:
 # .renovaterc.json5). impeccable's engine binary is the release its VERSION names, checked
@@ -33,16 +33,25 @@ ARG CLAUDE_CODE_VERSION=2.1.334
 ARG IMPECCABLE_REF=skill-v4.13.2@179c3919db60d1b097268e241c96cd198698a929
 ARG TASTE_SKILL_REF=v2.5.1@f6b76575f949707b4e3c37cd86cb44b0b98643e8
 
+# Paseo plugins, each the npm version the plugin registry (plugins.paseo.sh) lists. The comment
+# above each ARG names the registry entry Renovate reads (.renovaterc.json5), so it proposes only
+# versions the registry has accepted. npm versions are immutable and npm checks the tarballs'
+# integrity.
+# paseo-plugin: omercnet/omp
+ARG PASEO_PLUGIN_OMP_VERSION=5.8.4
+# paseo-plugin: omercnet/fresh-worktrees
+ARG PASEO_PLUGIN_FRESH_WORKTREES_VERSION=4.0.2
+# paseo-plugin: tomgrin10/vitals
+ARG PASEO_PLUGIN_VITALS_VERSION=1.1.0
+
 # build-essential and pkg-config: native modules and cgo/cc-rs builds link against the system
 # toolchain, which Nix's rustc and go expect to find as `cc`. tini is the entrypoint's init, so
-# the children T3 spawns are reaped.
+# the children Paseo spawns are reaped.
 # chromium: taste-skill's checks drive headless Chromium over CDP (CHROME_PATH below). Debian's
 # launcher reads /etc/chromium.d, where --no-sandbox is set: Chromium's own sandbox needs the user
 # namespaces the pod does not have, and the pod (non-root, no capabilities, its network policy) is
 # the boundary. fonts-liberation gives pages the metric-compatible core fonts.
-# The lib* packages are the ones `t3 browser setup` would install for T3's own headless Chrome,
-# so its first browser tab works without root.
-# t3: UID/GID 1000, the user the Nix store, the caches and the state volume belong to. Its home,
+# paseo: UID/GID 1000, the user the Nix store, the caches and the state volume belong to. Its home,
 # /data/home, is a volume mount the HelmRelease provides, so no home directory is created here.
 # D-Bus: Nix's dbus-daemon reads /etc/dbus-1/session.conf, and libdbus clients need a machine ID,
 # so dbus-run-session (sona-go's `tests` and `headless`) fails without both. One ID for the image.
@@ -50,15 +59,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl git bash openssl jq xz-utils tini build-essential pkg-config \
       chromium fonts-liberation fontconfig \
-      libnss3 libglib2.0-0t64 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 \
-      libdbus-1-3 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 \
-      libxkbcommon0 libgbm1 libasound2t64 libexpat1 \
  && rm -rf /var/lib/apt/lists/* \
- && groupadd --gid 1000 t3 \
- && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /data/home --shell /bin/bash t3 \
+ && groupadd --gid 1000 paseo \
+ && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /data/home --shell /bin/bash paseo \
  && install -d -o 1000 -g 1000 -m 0755 /nix /var/cache/agent \
- && mkdir -m 0755 /etc/nix /opt/omp \
- && printf '%s\n' 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/t3-no-sandbox \
+ && mkdir -m 0755 /etc/nix /etc/paseo /opt/omp \
+ && printf '%s\n' 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/agent-no-sandbox \
  && od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /etc/machine-id \
  && echo >> /etc/machine-id
 
@@ -83,20 +89,6 @@ RUN printf '%s\n' \
 
 # The session bus configuration (see the file).
 COPY dbus-session.conf /etc/dbus-1/session.conf
-
-# T3 Code's release is a single-executable tarball with its web client beside it.
-RUN set -eu; \
-    base="https://github.com/pingdotgg/t3code/releases/download/v${T3_VERSION}"; \
-    asset="t3-${T3_VERSION}-linux-x64.tar.gz"; \
-    cd /tmp; \
-    curl -fsSL -O "$base/$asset"; \
-    curl -fsSL -O "$base/SHA256SUMS"; \
-    grep "  ${asset}\$" SHA256SUMS | sha256sum -c -; \
-    mkdir /opt/t3; \
-    tar -xzf "$asset" -C /opt/t3 --strip-components=1; \
-    ln -s /opt/t3/t3 /usr/local/bin/t3; \
-    rm -f "$asset" SHA256SUMS; \
-    t3 --version
 
 # omp is one binary; the release lists its sums in SHA256SUMS.txt.
 RUN set -eu; \
@@ -138,7 +130,7 @@ RUN set -eu; \
     grep -q '^name: design-taste-frontend$' /opt/omp/skills/design-taste-frontend/SKILL.md; \
     chmod -R a+rX /opt/omp/skills
 
-USER t3
+USER paseo
 
 # HOME during the build is a scratch directory: the real one is a volume the HelmRelease mounts.
 # Nix, devenv and the baseline tools go into one profile under /nix that PATH names, so nothing
@@ -166,41 +158,67 @@ RUN set -eu; \
 
 USER root
 
-# Claude Code, for T3's Claude provider: T3 starts `claude` for titles, commit messages and PR
-# text (omp has no Claude Code bridge, and ACP agents are not used for text generation). Its
-# launcher runs on the profile's Node.
-RUN PATH=/nix/var/nix/profiles/agent/bin:$PATH \
-    npm install --global --prefix /opt/claude-code --cache /tmp/npm-cache \
-      --no-audit --no-fund "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
- && rm -rf /tmp/npm-cache \
- && /opt/claude-code/bin/claude --version
+# Paseo: the CLI and, as its dependency, the server whose supervisor the entrypoint starts (the
+# same entry the official image runs; its path goes to /etc/paseo-server-entry). The server package
+# carries the web UI the daemon serves. Both run on the profile's Node (Paseo needs 22.16 or
+# later). ONNX Runtime's install script would download GPU builds the CPU-only speech models do
+# not use.
+RUN set -eu; \
+    export PATH=/nix/var/nix/profiles/agent/bin:$PATH ONNXRUNTIME_NODE_INSTALL=skip; \
+    npm install --global --prefix /opt/paseo --cache /tmp/npm-cache \
+      --no-audit --no-fund "@getpaseo/cli@${PASEO_VERSION}"; \
+    rm -rf /tmp/npm-cache; \
+    entry=/opt/paseo/lib/node_modules/@getpaseo/cli/node_modules/@getpaseo/server/dist/scripts/supervisor-entrypoint.js; \
+    node --check "$entry"; \
+    test -f "${entry%/scripts/*}/server/web-ui/index.html"; \
+    printf '%s\n' "$entry" > /etc/paseo-server-entry; \
+    /opt/paseo/bin/paseo --version
 
-# T3 builds a thread's PATH from `$SHELL -ilc`, and Debian's /etc/profile resets PATH, so a login
+# The plugins (see their ARGs), each with its production dependencies (the plugin's shrinkwrap
+# pins them) in a prefix of its own under /opt/paseo-plugins, read-only for the daemon. The managed
+# config (config.json) declares each one as a directory plugin, so the daemon loads exactly these
+# and its in-app updates skip them. Install scripts stay off: neither the plugins nor their pinned
+# dependencies have one.
+RUN set -eu; \
+    export PATH=/nix/var/nix/profiles/agent/bin:$PATH; \
+    plugin() { \
+      npm install --prefix "/opt/paseo-plugins/$1" --cache /tmp/npm-cache --omit=dev \
+        --ignore-scripts --no-package-lock --no-audit --no-fund "$2@$3"; \
+      test "$(jq -r .id "/opt/paseo-plugins/$1/node_modules/$2/paseo-plugin.json")" = "$1"; \
+    }; \
+    plugin paseo-omp @omercnet/paseo-omp "$PASEO_PLUGIN_OMP_VERSION"; \
+    plugin fresh-worktrees @omercnet/paseo-fresh-worktrees "$PASEO_PLUGIN_FRESH_WORKTREES_VERSION"; \
+    plugin vitals paseo-vitals "$PASEO_PLUGIN_VITALS_VERSION"; \
+    rm -rf /tmp/npm-cache
+
+# Paseo's terminals start the user's login shell, and Debian's /etc/profile resets PATH, so a login
 # shell would lose the Nix profile and /opt tools the image's ENV adds. This puts them back.
-RUN printf '%s\n' 'export PATH="/usr/local/bin:/opt/claude-code/bin:/nix/var/nix/profiles/agent/bin:$PATH"' \
+RUN printf '%s\n' 'export PATH="/usr/local/bin:/opt/paseo/bin:/nix/var/nix/profiles/agent/bin:$PATH"' \
       > /etc/profile.d/agent-path.sh
 
 # omp's defaults (see the files): config.yml is loaded through PI_CONFIG_FILES below, AGENTS.md
-# and skills/ are synced into the agent directory by the entrypoint.
+# and skills/ are synced into the agent directory by the entrypoint. Paseo's managed settings are
+# merged into its config.json by the entrypoint (see the file).
 COPY --chmod=0644 omp/config.yml omp/AGENTS.md /opt/omp/
+COPY --chmod=0644 config.json /etc/paseo/config.json
 
 # gh is ahead of the profile's on PATH. git-credential-cliffe is git's credential helper for
-# github.com and the wrapper's token source; t3-nix-seed fills the environment's Nix volume from
-# this image's store; t3-memguard kills a runaway process before the container's memory limit:
+# github.com and the wrapper's token source; paseo-nix-seed fills the environment's Nix volume from
+# this image's store; paseo-memguard kills a runaway process before the container's memory limit:
 # see the scripts.
-COPY --chmod=0755 entrypoint.sh /usr/local/bin/t3-entrypoint
-COPY --chmod=0755 nix-seed.sh /usr/local/bin/t3-nix-seed
-COPY --chmod=0755 memguard.sh /usr/local/bin/t3-memguard
+COPY --chmod=0755 entrypoint.sh /usr/local/bin/paseo-entrypoint
+COPY --chmod=0755 nix-seed.sh /usr/local/bin/paseo-nix-seed
+COPY --chmod=0755 memguard.sh /usr/local/bin/paseo-memguard
 COPY --chmod=0755 git-credential-cliffe gh /usr/local/bin/
 
 # Caches go to the pod's writable layer (ephemeral storage), not the state volume and not a
 # worktree, where they would show up as untracked files an agent could commit.
-# SHELL: T3 and its terminals start the user's login shell from it.
+# SHELL: Paseo and its terminals start the user's login shell from it.
 # PI_CONFIG_FILES: omp's defaults overlay. The agent directory (PI_CODING_AGENT_DIR), HOME and
-# T3CODE_HOME are on the state volume, so the HelmRelease sets them, with T3's host and port.
+# PASEO_HOME are on the state volume, so the HelmRelease sets them, with Paseo's listen address.
 # The design skills: taste-skill finds Chromium through CHROME_PATH, and impeccable's engine
-# sends no telemetry. T3 sends none either (the policy also forbids it).
-ENV PATH=/usr/local/bin:/opt/claude-code/bin:/nix/var/nix/profiles/agent/bin:$PATH \
+# sends no telemetry. Paseo sends none at all.
+ENV PATH=/usr/local/bin:/opt/paseo/bin:/nix/var/nix/profiles/agent/bin:$PATH \
     SHELL=/bin/bash \
     XDG_CACHE_HOME=/var/cache/agent/xdg \
     XDG_DATA_HOME=/var/cache/agent/share \
@@ -212,9 +230,8 @@ ENV PATH=/usr/local/bin:/opt/claude-code/bin:/nix/var/nix/profiles/agent/bin:$PA
     npm_config_store_dir=/var/cache/agent/pnpm-store \
     PI_CONFIG_FILES=/opt/omp/config.yml \
     CHROME_PATH=/usr/bin/chromium \
-    IMPECCABLE_NO_TELEMETRY=1 \
-    T3CODE_TELEMETRY_ENABLED=false
+    IMPECCABLE_NO_TELEMETRY=1
 
-USER t3
+USER paseo
 WORKDIR /data
-ENTRYPOINT ["tini", "--", "/usr/local/bin/t3-entrypoint"]
+ENTRYPOINT ["tini", "--", "/usr/local/bin/paseo-entrypoint"]

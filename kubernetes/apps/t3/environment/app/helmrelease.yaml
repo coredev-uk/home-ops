@@ -37,7 +37,7 @@ spec:
           nix-seed:
             image:
               repository: ghcr.io/coredev-uk/t3
-              tag: 338117807812827dce96a49c772d7ca50b700978@sha256:84c4e107ec58b72914605de865462c513a5bfff5781e27cbb8e371a2be2d80cc
+              tag: 8e4c4802e3beedc1cb431cf944c29456b91dabcc@sha256:3b7c3fcd86685f2b1786926a02bca50e23419253b5683bb8a610d8cedce73d08
             command: ["t3-nix-seed"]
             env:
               SEED_ROOT: /mnt/seed
@@ -57,7 +57,7 @@ spec:
               # Built from containers/t3 by .github/workflows/t3.yaml and tagged with the commit
               # SHA; Clarence proposes each new main build (its privatePins job), in both places.
               repository: ghcr.io/coredev-uk/t3
-              tag: 338117807812827dce96a49c772d7ca50b700978@sha256:84c4e107ec58b72914605de865462c513a5bfff5781e27cbb8e371a2be2d80cc
+              tag: 8e4c4802e3beedc1cb431cf944c29456b91dabcc@sha256:3b7c3fcd86685f2b1786926a02bca50e23419253b5683bb8a610d8cedce73d08
             env:
               HOME: /data/home
               T3CODE_HOME: /data/t3

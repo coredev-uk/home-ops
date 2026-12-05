@@ -1,0 +1,93 @@
+{
+  "$schema": "https://paseo.sh/schemas/paseo.config.v1.json",
+  "version": 1,
+  "agents": {
+    "providers": {
+      "omp": {
+        "enabled": true
+      },
+      "claude": {
+        "enabled": false
+      },
+      "codex": {
+        "enabled": false
+      },
+      "copilot": {
+        "enabled": false
+      },
+      "opencode": {
+        "enabled": false
+      },
+      "pi": {
+        "enabled": false
+      },
+      "antigravity": {
+        "enabled": false
+      },
+      "muse": {
+        "enabled": false
+      }
+    },
+    "metadataGeneration": {
+      "providers": [
+        {
+          "provider": "omp",
+          "model": "anthropic/claude-haiku-5-5",
+          "thinkingOptionId": "off"
+        }
+      ],
+      "instructions": "Titles and commit messages are Conventional Commits: type(scope): subject, where type is one of feat, fix, perf, refactor, docs, test, build, ci, chore or revert and the scope is optional and lowercase. The subject states the behaviour a user or operator sees, in plain words, not how the code does it: the pull request title becomes the squash-merge commit and the changelog line. Branch names are <type>/<short-slug>. Pull request bodies have the sections What, Why, Evidence, Tests, Docs and Left; Tests lists the commands run and their results, Left what is not done. Write British English. Never include names, email addresses or other personal data."
+    }
+  },
+  "daemon": {
+    "agentProfiles": [
+      {
+        "id": "plan",
+        "name": "Plan",
+        "provider": "omp",
+        "model": "anthropic/claude-opus-5-5",
+        "modeId": "ask",
+        "thinkingOptionId": "high",
+        "notes": "Investigates and writes a plan for the operator to approve before anything changes; every write and command asks first.",
+        "systemPrompt": "Plan before you change anything. Read the code and the repository's AGENTS.md, then write the plan: what changes and why, the files each part touches, the interfaces between them, the checks you will run and the risks. Then stop: change files only after the operator approves or edits the plan."
+      },
+      {
+        "id": "review",
+        "name": "Review",
+        "provider": "omp",
+        "model": "anthropic/claude-opus-5-5",
+        "modeId": "write",
+        "thinkingOptionId": "high",
+        "notes": "Reviews a branch or pull request against the repository's AGENTS.md and runs its checks; file writes ask first. Reports findings, never pushes or merges.",
+        "systemPrompt": "You review; you do not author. Read the diff of this workspace's branch against its base, or of the pull request named in the prompt, with the repository's AGENTS.md and the code it touches, and run the repository's checks. Report findings by severity, each with file and line, the evidence and a suggested fix. Never commit, push, post on GitHub or merge."
+      },
+      {
+        "id": "quick",
+        "name": "Quick",
+        "provider": "omp",
+        "model": "anthropic/claude-sonnet-5-5",
+        "modeId": "full",
+        "thinkingOptionId": "low",
+        "notes": "Small, obvious changes: a typo, a one-line fix, a version bump."
+      }
+    ]
+  },
+  "pluginsEnabled": true,
+  "plugins": {
+    "paseo-omp": {
+      "source": "directory",
+      "path": "/opt/paseo-plugins/paseo-omp/node_modules/@omercnet/paseo-omp"
+    },
+    "fresh-worktrees": {
+      "source": "directory",
+      "path": "/opt/paseo-plugins/fresh-worktrees/node_modules/@omercnet/paseo-fresh-worktrees"
+    },
+    "vitals": {
+      "source": "directory",
+      "path": "/opt/paseo-plugins/vitals/node_modules/paseo-vitals"
+    }
+  },
+  "worktrees": {
+    "root": "/work/worktrees"
+  }
+}

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# t3-memguard: kills the process using the most anonymous memory once the container's anonymous
+# paseo-memguard: kills the process using the most anonymous memory once the container's anonymous
 # memory reaches 80% of its limit, so one runaway command costs that command and not the whole
 # environment. At the limit itself the kernel kills every process in the container at once: the
 # kubelet sets memory.oom.group on cgroup v2 (singleProcessOOMKill is node-wide, and off), and the
-# container cannot change that (its /sys/fs/cgroup is read-only). The T3 server, the other
-# threads' agents and the terminals are all in this one container.
+# container cannot change that (its /sys/fs/cgroup is read-only). The Paseo daemon, every agent and
+# the terminals are all in this one container.
 #
 # Anonymous memory (memory.stat "anon") is what killing a process gives back; the page cache that
 # git and builds leave in memory.current is reclaimed by the kernel on its own and is not counted.
@@ -19,7 +19,7 @@ cooldown=2 # seconds after a kill, so the freed memory shows before the next loo
 
 limit=$(<"$cg/memory.max")
 if [[ $limit == max ]]; then
-  echo "t3-memguard: the container has no memory limit; not watching" >&2
+  echo "paseo-memguard: the container has no memory limit; not watching" >&2
   exit 0
 fi
 line=$((limit * percent / 100))
@@ -67,7 +67,7 @@ biggest() {
   done
 }
 
-echo "t3-memguard: watching; kills the biggest process when anonymous memory reaches $(gib "$line") ($percent% of $(gib "$limit"))" >&2
+echo "paseo-memguard: watching; kills the biggest process when anonymous memory reaches $(gib "$line") ($percent% of $(gib "$limit"))" >&2
 while :; do
   read_anon
   if ((anon >= line)); then
@@ -75,7 +75,7 @@ while :; do
     if ((victim > 0)); then
       cmd=$(tr '\0' ' ' 2>/dev/null <"/proc/$victim/cmdline" | cut -c1-200)
       if kill -KILL "$victim" 2>/dev/null; then
-        echo "t3-memguard: anonymous memory $(gib "$anon") is over $(gib "$line"): killed pid $victim, $(gib $((victim_kb * 1024))) anonymous: ${cmd:-?}" >&2
+        echo "paseo-memguard: anonymous memory $(gib "$anon") is over $(gib "$line"): killed pid $victim, $(gib $((victim_kb * 1024))) anonymous: ${cmd:-?}" >&2
       fi
     fi
     nap "$cooldown"

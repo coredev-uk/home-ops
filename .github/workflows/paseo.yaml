@@ -1,22 +1,22 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-# Builds the image every T3 Code environment runs (containers/t3) and publishes it as
-# ghcr.io/coredev-uk/t3:<commit> and, from main, :main. The environments' HelmRelease
-# (kubernetes/apps/t3) pins a commit tag and digest, so a merged build reaches them only through a
-# deliberate bump; running environments keep the image their pod started with.
-name: T3
+# Builds the image every Paseo environment runs (containers/paseo) and publishes it as
+# ghcr.io/coredev-uk/paseo:<commit> and, from main, :main. The environments' HelmRelease
+# (kubernetes/apps/paseo) pins a commit tag and digest, so a merged build reaches them only through
+# a deliberate bump; running environments keep the image their pod started with.
+name: Paseo
 
 on:
   push:
     branches:
       - main
     paths:
-      - containers/t3/**
-      - .github/workflows/t3.yaml
+      - containers/paseo/**
+      - .github/workflows/paseo.yaml
   pull_request:
     paths:
-      - containers/t3/**
-      - .github/workflows/t3.yaml
+      - containers/paseo/**
+      - .github/workflows/paseo.yaml
   workflow_dispatch:
 
 concurrency:
@@ -55,15 +55,15 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: containers/t3
-          file: containers/t3/Containerfile
+          context: containers/paseo
+          file: containers/paseo/Containerfile
           platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
-            ghcr.io/coredev-uk/t3:${{ github.sha }}
-            ${{ github.ref == 'refs/heads/main' && 'ghcr.io/coredev-uk/t3:main' || '' }}
+            ghcr.io/coredev-uk/paseo:${{ github.sha }}
+            ${{ github.ref == 'refs/heads/main' && 'ghcr.io/coredev-uk/paseo:main' || '' }}
           # Clarence's private-pin job reads the build's commit from this label and opens the pull
-          # request that pins a new main build in kubernetes/apps/t3/environment/app/helmrelease.yaml.
+          # request that pins a new main build in kubernetes/apps/paseo/environment/app/helmrelease.yaml.
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
@@ -74,4 +74,4 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           SHA: ${{ github.sha }}
-        run: echo "### Pushed ghcr.io/coredev-uk/t3:${SHA}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "### Pushed ghcr.io/coredev-uk/paseo:${SHA}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"

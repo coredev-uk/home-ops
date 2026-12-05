@@ -53,7 +53,7 @@ spec:
       # cloudflare-ech.com: a certificate error. The LAN-only names never go upstream either.
       # infra.octanet.cloud is a zone the gateway forwards on; clients on Default ask Pi-hole
       # only (no gateway fallback, no UniFi DNS redirect), so Pi-hole hands it to the gateway.
-      FTLCONF_misc_dnsmasq_lines: local=/external.hera.ac/;local=/internal.hera.ac/;local=/t3-gateway.hera.ac/;server=/infra.octanet.cloud/192.168.100.1
+      FTLCONF_misc_dnsmasq_lines: local=/external.hera.ac/;local=/internal.hera.ac/;local=/paseo-gateway.hera.ac/;server=/infra.octanet.cloud/192.168.100.1
       # The gateway's own names live under .internal: its DHCP clients (hyperion-0.internal,
       # expanse.internal) and its static records (k8s.internal, unifi.internal), plus their
       # reverse lookups. FTL writes local=/internal/ (RFC 9476), which beats any

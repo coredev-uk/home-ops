@@ -1,24 +1,24 @@
 ---
-# T3 has its own pairing and session auth, but nothing else should reach an environment either:
-# only envoy-t3 (LAN only) may connect, and the host entity keeps the kubelet's probes. Agents
-# run inside these pods with their permission prompts off in Full access mode, so egress is an
-# allowlist: the internet (GitHub, npm, cache.nixos.org, api.anthropic.com) and cluster DNS.
+# Paseo has its own password auth, but nothing else should reach an environment either: only
+# envoy-paseo (LAN and tailnet only) may connect, and the host entity keeps the kubelet's probes.
+# Agents run inside these pods with their permission prompts off in Full access mode, so egress is
+# an allowlist: the internet (GitHub, npm, cache.nixos.org, api.anthropic.com) and cluster DNS.
 # Nothing else in the cluster, the home network or the nodes.
 # The selector is the environments' pod label, not every pod: kopiur's backup movers run in
 # kopiur-system, but a restore into an existing claim still runs its mover in this namespace, and
 # that needs egress of its own (to the backup repository and the Kubernetes API).
-# A LoadBalancer address such as t3-hyperion-0.hera.ac's 192.168.110.247 reaches a gateway pod, because
+# A LoadBalancer address such as paseo-hyperion-0.hera.ac's 192.168.110.247 reaches a gateway pod, because
 # Cilium translates it before policy applies, and the deny below keeps these pods from reaching
 # it: envoy-internal's apps and every other pod and Service stay out of reach.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: t3
+  name: paseo
 spec:
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/part-of: t3
+      app.kubernetes.io/part-of: paseo
   enableDefaultDeny:
     ingress: true
     egress: true
@@ -26,10 +26,10 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: network
-            gateway.envoyproxy.io/owning-gateway-name: envoy-t3
+            gateway.envoyproxy.io/owning-gateway-name: envoy-paseo
       toPorts:
         - ports:
-            - port: "3773"
+            - port: "6767"
               protocol: TCP
     - fromEntities:
         - host

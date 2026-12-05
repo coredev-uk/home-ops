@@ -16,7 +16,7 @@ spec:
         container:
           imageRepository: mirror.gcr.io/envoyproxy/envoy
           # Envoy uses under 100Mi. Without a memory request Kubernetes requests the limit, so
-          # each gateway's two pods reserved 4Gi, room T3's environment pods need on hyperion-0.
+          # each gateway's two pods reserved 4Gi, room Paseo's environment pods need on hyperion-0.
           # 30-day RSS p95 74Mi at most (envoy-internal), daily peak 74Mi (2026-11-13).
           resources:
             requests:
@@ -116,18 +116,20 @@ spec:
         certificateRefs:
           - name: hera-ac-tls
 ---
-# T3's own gateway, LAN only. No OIDC sits in front of it: T3 signs clients in with its own
-# pairing and session tokens, and an OIDC redirect in front of the host breaks T3's phone and
-# desktop apps, which cannot complete a browser login flow. Only routes from the t3 namespace
-# attach. The environments' names (t3-<node>.hera.ac) resolve through Pi-hole only (the gateway's
-# name is local there, kubernetes/apps/network/pihole/app/helmrelease.yaml).
+# Paseo's own gateway, for the LAN and the tailnet (the Talos nodes are Headscale subnet routers
+# for this VLAN, oracle/headscale). No OIDC sits in front of it: Paseo signs clients in with its
+# own password, and an OIDC redirect in front of the host breaks Paseo's phone and desktop apps,
+# which cannot complete a browser login flow. Only routes from the paseo namespace attach. The
+# environments' names (paseo-<node>.hera.ac) resolve through Pi-hole only (the gateway's name is
+# local there, kubernetes/apps/network/pihole/app/helmrelease.yaml), which tailnet clients reach
+# through Headscale's split DNS.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/gateway_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
-  name: envoy-t3
+  name: envoy-paseo
   annotations:
-    external-dns.kubernetes.io/target: &hostname t3-gateway.hera.ac
+    external-dns.kubernetes.io/target: &hostname paseo-gateway.hera.ac
     gatus.home-operations.com/endpoint: |-
       group: internal
       guarded: true
@@ -152,7 +154,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              kubernetes.io/metadata.name: t3
+              kubernetes.io/metadata.name: paseo
       tls:
         certificateRefs:
           - name: hera-ac-tls
@@ -230,7 +232,7 @@ spec:
     - name: envoy-internal
       namespace: network
       sectionName: http
-    - name: envoy-t3
+    - name: envoy-paseo
       namespace: network
       sectionName: http
   rules:

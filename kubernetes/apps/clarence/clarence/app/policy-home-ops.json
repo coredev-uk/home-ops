@@ -199,7 +199,7 @@
     "include": [
       "ghcr.io/coredev-uk/clarence",
       "ghcr.io/coredev-uk/cupboard",
-      "ghcr.io/coredev-uk/t3"
+      "ghcr.io/coredev-uk/paseo"
     ]
   },
   "backups": {
@@ -220,10 +220,10 @@
       "o11y/gatus-sidecar",
       "o11y/grafana-postgres-1",
       "o11y/vmalertmanager-victoria-metrics-db-*",
-      "t3/t3-hyperion-0-nix",
-      "t3/t3-hyperion-0-work",
-      "t3/t3-hyperion-2-nix",
-      "t3/t3-hyperion-2-work"
+      "paseo/paseo-hyperion-0-nix",
+      "paseo/paseo-hyperion-0-work",
+      "paseo/paseo-hyperion-2-nix",
+      "paseo/paseo-hyperion-2-work"
     ]
   },
   "cleanup": {
